@@ -5,3 +5,15 @@ data.json
 .DS_Store
 *.log
 prototype/
+preview/
+.cursor/
+docs/plugin-intro.md
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*private-key*
+*activation-code*
+generated-*.json
+codes-*.txt

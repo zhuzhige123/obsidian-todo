@@ -543,6 +543,201 @@ html body > .todo-search-floating-menu .todo-search-dropdown__label {
 	font-variant-numeric: tabular-nums;
 }
 
+/* Weave 钉住牌组树：扁平无凸起（抗 Obsidian 全局 button 样式） */
+.todo-sidebar .todo-weave-study {
+	margin-bottom: 12px;
+}
+
+.todo-sidebar .todo-weave-deck-row {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	width: 100%;
+	padding-left: calc(var(--todo-weave-depth, 0) * 14px);
+	min-height: 32px;
+}
+
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-deck-row__main.clickable-icon,
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:hover,
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:focus,
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:active,
+.todo-sidebar-view .todo-sidebar button.todo-weave-deck-row__main.clickable-icon,
+.todo-sidebar-view .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:hover,
+.todo-sidebar-view .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:focus,
+.todo-sidebar-view .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:active,
+body.is-mobile .todo-sidebar button.todo-weave-deck-row__main.clickable-icon,
+body.is-mobile .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:hover,
+body.is-mobile .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:focus,
+body.is-mobile .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:active,
+body.is-phone .todo-sidebar button.todo-weave-deck-row__main.clickable-icon,
+body.is-phone .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:hover,
+body.is-phone .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:focus,
+body.is-phone .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:active,
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon,
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:hover,
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:focus,
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:active,
+.todo-sidebar-view .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon,
+.todo-sidebar-view .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:hover,
+.todo-sidebar-view .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:focus,
+.todo-sidebar-view .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:active,
+body.is-mobile .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon,
+body.is-mobile .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:hover,
+body.is-mobile .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:focus,
+body.is-mobile .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:active,
+body.is-phone .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon,
+body.is-phone .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:hover,
+body.is-phone .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:focus,
+body.is-phone .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:active {
+	appearance: none;
+	-webkit-appearance: none;
+	-moz-appearance: none;
+	border: none;
+	border-width: 0;
+	border-color: transparent;
+	box-shadow: none;
+	outline: none;
+	background: transparent;
+	background-color: transparent;
+}
+
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-deck-row__main.clickable-icon,
+.todo-sidebar-view .todo-sidebar button.todo-weave-deck-row__main.clickable-icon,
+body.is-mobile .todo-sidebar button.todo-weave-deck-row__main.clickable-icon,
+body.is-phone .todo-sidebar button.todo-weave-deck-row__main.clickable-icon {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	flex: 1 1 auto;
+	min-width: 0;
+	width: auto;
+	max-width: none;
+	height: auto;
+	min-height: 32px;
+	margin: 0;
+	padding: 4px 6px;
+	border-radius: var(--radius-s, 4px);
+	color: var(--text-normal);
+	opacity: 1;
+	cursor: pointer;
+	text-align: left;
+}
+
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:hover,
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:focus-visible,
+.todo-sidebar-view .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:hover,
+.todo-sidebar-view .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:focus-visible,
+body.is-mobile .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:hover,
+body.is-mobile .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:focus-visible,
+body.is-phone .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:hover,
+body.is-phone .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:focus-visible {
+	background-color: var(--background-modifier-hover);
+	box-shadow: none;
+	opacity: 1;
+}
+
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:focus-visible,
+.todo-sidebar-view .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:focus-visible,
+body.is-mobile .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:focus-visible,
+body.is-phone .todo-sidebar button.todo-weave-deck-row__main.clickable-icon:focus-visible {
+	outline: 2px solid var(--background-modifier-border-focus, var(--interactive-accent));
+	outline-offset: 1px;
+}
+
+.todo-sidebar .todo-weave-deck-row__twist {
+	display: inline-flex;
+	width: 14px;
+	height: 14px;
+	flex: 0 0 auto;
+	color: var(--text-faint);
+	opacity: 0.75;
+}
+
+.todo-sidebar .todo-weave-deck-row__twist:empty {
+	display: none;
+}
+
+.todo-sidebar .todo-weave-deck-row__twist svg {
+	width: 14px;
+	height: 14px;
+}
+
+.todo-sidebar .todo-weave-deck-row__title {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--font-ui-small, 13px);
+	flex: 1 1 auto;
+}
+
+.todo-sidebar .todo-weave-deck-row__stats {
+	display: grid;
+	grid-template-columns: repeat(3, 1.6rem);
+	column-gap: 8px;
+	flex: 0 0 auto;
+	font-variant-numeric: tabular-nums;
+	font-size: 12px;
+	font-weight: 600;
+	text-align: right;
+}
+
+.todo-sidebar .todo-weave-stat.is-new {
+	color: var(--color-blue, #5b8def);
+}
+
+.todo-sidebar .todo-weave-stat.is-learning {
+	color: var(--color-orange, #e0a15a);
+}
+
+.todo-sidebar .todo-weave-stat.is-review {
+	color: var(--color-green, #57a773);
+}
+
+.todo-sidebar .todo-weave-stat.is-zero {
+	color: var(--text-faint);
+	font-weight: 500;
+}
+
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon,
+.todo-sidebar-view .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon,
+body.is-mobile .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon,
+body.is-phone .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: 28px;
+	height: 28px;
+	min-width: 28px;
+	margin: 0;
+	padding: 0;
+	border-radius: var(--clickable-icon-radius, 6px);
+	color: var(--icon-color, var(--text-muted));
+	opacity: 0.55;
+	cursor: pointer;
+}
+
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:hover,
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:focus-visible,
+.todo-sidebar-view .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:hover,
+.todo-sidebar-view .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:focus-visible,
+body.is-mobile .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:hover,
+body.is-mobile .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:focus-visible,
+body.is-phone .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:hover,
+body.is-phone .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:focus-visible {
+	background-color: var(--background-modifier-hover);
+	color: var(--text-normal);
+	opacity: 1;
+	box-shadow: none;
+}
+
+.todo-sidebar .todo-weave-deck-row__menu svg {
+	width: 16px;
+	height: 16px;
+}
+
 /*
  * Task rows — single-line flex:
  * [check] [twist?] title …… [tag capsules] [date chips] [+]
@@ -1596,11 +1791,12 @@ html body > .todo-search-floating-menu .todo-search-dropdown__label {
 	gap: 2px;
 }
 
+/* 对齐重要日程 .ws-month__weekday：顶栏短星期 */
 .todo-sidebar .todo-cal__weekday {
 	text-align: center;
-	font-size: 11px;
+	font-size: 12px;
 	color: var(--text-faint);
-	padding: 2px 0 6px;
+	padding: 4px 0 6px;
 }
 
 .todo-sidebar button.todo-day.clickable-icon {
@@ -1691,6 +1887,7 @@ html body > .todo-search-floating-menu .todo-search-dropdown__label {
 	background: var(--color-red, #e93147);
 }
 
+/* 单行：对齐重要日程 — 无顶栏星期，格内显示「一…日」 */
 .todo-sidebar .todo-cal[data-density="one"] .todo-cal__weekdays {
 	display: none;
 }
@@ -1700,21 +1897,28 @@ html body > .todo-search-floating-menu .todo-search-dropdown__label {
 	flex-wrap: nowrap;
 	gap: 4px;
 	overflow-x: auto;
+	overflow-y: hidden;
 	padding-bottom: 4px;
 	scroll-snap-type: x proximity;
 }
 
 .todo-sidebar .todo-cal[data-density="one"] button.todo-day.clickable-icon {
-	flex: 0 0 48px;
+	flex: 0 0 44px;
+	width: 44px;
 	min-height: 56px;
-	scroll-snap-align: start;
+	scroll-snap-align: center;
 }
 
 .todo-sidebar .todo-cal[data-density="one"] .todo-day__wd {
 	display: block;
 }
 
+/* 双行：对齐重要日程 — 保留顶栏星期，格内不重复星期 */
 .todo-sidebar .todo-cal[data-density="two"] .todo-cal__weekdays {
+	display: grid;
+}
+
+.todo-sidebar .todo-cal[data-density="two"] .todo-day__wd {
 	display: none;
 }
 
@@ -1723,11 +1927,7 @@ html body > .todo-search-floating-menu .todo-search-dropdown__label {
 }
 
 .todo-sidebar .todo-cal[data-density="two"] button.todo-day.clickable-icon {
-	min-height: 52px;
-}
-
-.todo-sidebar .todo-cal[data-density="two"] .todo-day__wd {
-	display: block;
+	min-height: 42px;
 }
 
 .todo-sidebar .todo-day-label {

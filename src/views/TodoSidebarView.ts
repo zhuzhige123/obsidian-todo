@@ -37,6 +37,15 @@ import {
 import { renderStatsView } from "../ui/stats-view";
 import { renderTaskListView } from "../ui/task-list-view";
 import { renderMyDayEmpty } from "../ui/myday-empty";
+import { renderWeaveMyDaySection } from "../ui/weave-my-day-section";
+import {
+	fetchWeaveMyDayStudyDecks,
+	openWeaveDeckStudy,
+	showWeaveDeckContextMenu,
+	WEAVE_DATA_CHANGED_EVENT,
+	WEAVE_MY_DAY_PINNED_CHANGED_EVENT,
+	type WeaveMyDayDeckNode,
+} from "../integrations/weave-my-day";
 import { bindTaskListKeys } from "../ui/task-list-keys";
 import {
 	findTaskRowById,
@@ -98,6 +107,10 @@ export class TodoSidebarView extends ItemView {
 	private quietWrites = 0;
 	/** Date/time panel edited a row; refresh once the panel closes. */
 	private duePanelDirty = false;
+	/** Debounce Weave data-changed → My Day refresh. */
+	private weaveRefreshTimer: number | null = null;
+	/** 钉住变更时若不在「我的一天」，记下脏位；切回该页时确保刷到最新。 */
+	private weaveMyDayDirty = false;
 
 	constructor(leaf: WorkspaceLeaf, plugin: TodoPlugin) {
 		super(leaf);
@@ -150,7 +163,33 @@ export class TodoSidebarView extends ItemView {
 
 		this.registerEvent(
 			this.app.workspace.on("active-leaf-change", (leaf) => {
-				if (leaf !== this.leaf) this.searchPanel?.dismissSuggest();
+				if (leaf !== this.leaf) {
+					this.searchPanel?.dismissSuggest();
+					return;
+				}
+				/* 从学习界面切回侧栏时刷新今日牌组计数 */
+				this.scheduleMyDayWeaveRefresh();
+			}),
+		);
+
+		const onWeavePinChange = (): void => {
+			this.scheduleMyDayWeaveRefresh();
+		};
+		window.addEventListener(WEAVE_MY_DAY_PINNED_CHANGED_EVENT, onWeavePinChange);
+		this.register(() => {
+			window.removeEventListener(WEAVE_MY_DAY_PINNED_CHANGED_EVENT, onWeavePinChange);
+		});
+		/* Weave 也会走 workspace.trigger；移动端 drawer 场景两条通道更稳 */
+		this.registerEvent(
+			this.app.workspace.on(WEAVE_MY_DAY_PINNED_CHANGED_EVENT as "layout-change", () => {
+				this.scheduleMyDayWeaveRefresh();
+			}),
+		);
+
+		/* Study / card writes fire Weave:data-changed; keep My Day counts live. */
+		this.registerEvent(
+			this.app.workspace.on(WEAVE_DATA_CHANGED_EVENT as "layout-change", () => {
+				this.scheduleMyDayWeaveRefresh();
 			}),
 		);
 	}
@@ -159,12 +198,31 @@ export class TodoSidebarView extends ItemView {
 		closeActiveDateTimePanel();
 		setDateTimePanelCloseListener(null);
 		this.duePanelDirty = false;
+		if (this.weaveRefreshTimer != null) {
+			window.clearTimeout(this.weaveRefreshTimer);
+			this.weaveRefreshTimer = null;
+		}
 		this.unsubIndex?.();
 		this.unsubIndex = null;
 		this.unbindListKeys?.();
 		this.unbindListKeys = null;
 		this.searchPanel?.destroy();
 		this.searchPanel = null;
+	}
+
+	private scheduleMyDayWeaveRefresh(): void {
+		if (this.tab !== "myday") {
+			/* 不在「我的一天」时先记脏，切回该页时必刷（移动端常见：先钉住再打开 Todo） */
+			this.weaveMyDayDirty = true;
+			return;
+		}
+		if (this.weaveRefreshTimer != null) {
+			window.clearTimeout(this.weaveRefreshTimer);
+		}
+		this.weaveRefreshTimer = window.setTimeout(() => {
+			this.weaveRefreshTimer = null;
+			if (this.tab === "myday") this.refreshMyDay();
+		}, 280);
 	}
 
 	private t(key: MessageKey, vars?: Record<string, string | number>): string {
@@ -915,7 +973,13 @@ export class TodoSidebarView extends ItemView {
 	}
 
 	private refreshMyDay(): void {
+		this.weaveMyDayDirty = false;
+		void this.refreshMyDayAsync();
+	}
+
+	private async refreshMyDayAsync(): Promise<void> {
 		if (!this.myDayHost) return;
+		const host = this.myDayHost;
 		const ids = this.plugin.myDay.getIds();
 		const base = ids
 			.map((id) => this.plugin.taskIndex.getById(id))
@@ -923,13 +987,26 @@ export class TodoSidebarView extends ItemView {
 		const query = this.getActiveSearchQuery();
 		const searching = query.trim().length > 0;
 		const tasks = filterTasksBySearch(base, query);
-		this.updateSearchMatch(tasks.length, base.length);
 
-		/* No open tasks and not searching → real empty state (never "no match"). */
-		if (!base.length && !searching) {
-			this.myDayHost.classList.add("is-empty");
+		let weaveDecks: WeaveMyDayDeckNode[] = [];
+		try {
+			weaveDecks = await fetchWeaveMyDayStudyDecks(this.app);
+		} catch {
+			weaveDecks = [];
+		}
+		if (searching) {
+			const q = query.trim().toLowerCase();
+			weaveDecks = weaveDecks.filter((deck) => deck.name.toLowerCase().includes(q));
+		}
+
+		this.updateSearchMatch(tasks.length + weaveDecks.length, base.length + weaveDecks.length);
+
+		/* No open tasks / study decks and not searching → real empty state (never "no match"). */
+		if (!base.length && !weaveDecks.length && !searching) {
+			if (this.myDayHost !== host) return;
+			host.classList.add("is-empty");
 			renderMyDayEmpty(
-				this.myDayHost,
+				host,
 				formatDayHeading(this.plugin.myDay.getDate()),
 				{
 					headTitle: this.t("tabMyDay"),
@@ -942,9 +1019,10 @@ export class TodoSidebarView extends ItemView {
 			return;
 		}
 
-		this.myDayHost.classList.remove("is-empty");
-		clearChildren(this.myDayHost);
-		const head = el("div", { cls: "todo-myday-head", parent: this.myDayHost });
+		if (this.myDayHost !== host) return;
+		host.classList.remove("is-empty");
+		clearChildren(host);
+		const head = el("div", { cls: "todo-myday-head", parent: host });
 		el("div", { cls: "todo-myday-head__title", text: this.t("tabMyDay"), parent: head });
 		el("div", {
 			cls: "todo-myday-head__sub",
@@ -952,16 +1030,52 @@ export class TodoSidebarView extends ItemView {
 			parent: head,
 		});
 
-		const scroll = el("div", { cls: "todo-scroll", parent: this.myDayHost });
-		if (!tasks.length) {
+		const scroll = el("div", { cls: "todo-scroll", parent: host });
+		const hasWeave = weaveDecks.length > 0;
+		const hasTasks = tasks.length > 0;
+
+		if (!hasWeave && !hasTasks) {
 			/* Reachable only while searching — non-search empty already returned above. */
 			el("div", { cls: "todo-empty", text: this.t("noMatch"), parent: scroll });
 			return;
 		}
 
-		const handlers = this.rowHandlers();
-		const labels = this.rowLabels();
-		for (const task of tasks) renderTaskRow(scroll, task, "myday", handlers, labels);
+		if (hasWeave) {
+			renderWeaveMyDaySection(
+				scroll,
+				weaveDecks,
+				{
+					openStudy: this.t("myDayOpenStudy"),
+					deckMenu: this.t("myDayDeckMenu"),
+				},
+				{
+					onOpenStudy: (deckId) => {
+						void openWeaveDeckStudy(this.app, deckId);
+					},
+					onOpenMenu: (deckId, event) => {
+						void showWeaveDeckContextMenu(this.app, deckId, event);
+					},
+				},
+			);
+		}
+
+		if (hasTasks) {
+			const taskParent = hasWeave
+				? (() => {
+						const section = el("section", { cls: "todo-section", parent: scroll });
+						const sectionHead = el("div", { cls: "todo-section__head", parent: section });
+						el("div", {
+							cls: "todo-section__title",
+							text: this.t("myDayTasksSection"),
+							parent: sectionHead,
+						});
+						return section;
+					})()
+				: scroll;
+			const handlers = this.rowHandlers();
+			const labels = this.rowLabels();
+			for (const task of tasks) renderTaskRow(taskParent, task, "myday", handlers, labels);
+		}
 	}
 
 	private refreshSuggest(): void {

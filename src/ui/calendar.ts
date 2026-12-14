@@ -3,7 +3,8 @@ import type { DayMarker } from "../services/task-queries";
 import { parseLocalDateKey, toLocalDateKey } from "../utils/dates";
 import { el, clearChildren } from "./dom";
 
-const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
+/** 周一起始短标签（对齐 Weave 重要日程） */
+const WEEKDAYS_MON_START = ["一", "二", "三", "四", "五", "六", "日"] as const;
 
 export interface CalendarRenderOptions {
 	month: Date;
@@ -12,12 +13,16 @@ export interface CalendarRenderOptions {
 	density: CalendarDensity;
 	getMarkers: (day: string) => DayMarker[];
 	onSelect: (day: string) => void;
+	/** 可选：覆盖短星期文案（周一→日顺序） */
+	weekdayLabels?: readonly string[];
 }
 
 interface Cell {
 	iso: string;
 	num: number;
 	outside: boolean;
+	/** 0=周一 … 6=周日 */
+	weekdayIndex: number;
 	row: number;
 }
 
@@ -25,36 +30,45 @@ function toIso(d: Date): string {
 	return toLocalDateKey(d);
 }
 
+/** 完整 6×7 月格，周一起始（对齐重要日程） */
 function buildMonthCells(year: number, monthIndex: number): Cell[] {
 	const first = new Date(year, monthIndex, 1);
-	const startPad = first.getDay();
-	const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+	const startOffset = (first.getDay() + 6) % 7;
+	const start = new Date(year, monthIndex, 1 - startOffset);
 	const cells: Cell[] = [];
-
-	for (let i = 0; i < startPad; i++) {
-		const prev = new Date(year, monthIndex, -startPad + i + 1);
-		cells.push({ iso: toIso(prev), num: prev.getDate(), outside: true, row: 0 });
-	}
-	for (let d = 1; d <= daysInMonth; d++) {
-		const date = new Date(year, monthIndex, d);
+	for (let i = 0; i < 42; i++) {
+		const d = new Date(start);
+		d.setDate(start.getDate() + i);
 		cells.push({
-			iso: toIso(date),
-			num: d,
-			outside: false,
-			row: Math.floor((startPad + d - 1) / 7),
-		});
-	}
-	while (cells.length % 7 !== 0) {
-		const padNum = cells.length - startPad - daysInMonth + 1;
-		const date = new Date(year, monthIndex + 1, padNum);
-		cells.push({
-			iso: toIso(date),
-			num: date.getDate(),
-			outside: true,
-			row: Math.floor(cells.length / 7),
+			iso: toIso(d),
+			num: d.getDate(),
+			outside: d.getMonth() !== monthIndex,
+			weekdayIndex: i % 7,
+			row: Math.floor(i / 7),
 		});
 	}
 	return cells;
+}
+
+/**
+ * 双行：以选中日（或今天）所在周为锚，取两周 14 天（对齐重要日程 getDisplayCells）。
+ */
+function getTwoRowCells(cells: Cell[], selected: string, today: string, year: number, monthIndex: number): Cell[] {
+	const todayDate = parseLocalDateKey(today);
+	const isCurrentMonth =
+		year === todayDate.getFullYear() && monthIndex === todayDate.getMonth();
+	const selectedDate = parseLocalDateKey(selected);
+	const isSelectedInMonth =
+		selectedDate.getFullYear() === year && selectedDate.getMonth() === monthIndex;
+	const anchorIso = isCurrentMonth
+		? today
+		: isSelectedInMonth
+			? selected
+			: toIso(new Date(year, monthIndex, 1));
+	const anchorIndex = cells.findIndex((c) => c.iso === anchorIso);
+	if (anchorIndex < 0) return cells.slice(0, 14);
+	const rowStart = Math.floor(anchorIndex / 7) * 7;
+	return cells.slice(rowStart, Math.min(rowStart + 14, cells.length));
 }
 
 export function renderCalendar(host: HTMLElement, options: CalendarRenderOptions): void {
@@ -64,23 +78,32 @@ export function renderCalendar(host: HTMLElement, options: CalendarRenderOptions
 
 	const year = options.month.getFullYear();
 	const monthIndex = options.month.getMonth();
-	const cells = buildMonthCells(year, monthIndex);
-	const selectedRow = cells.find((c) => c.iso === options.selected)?.row ?? 0;
-	const lastRow = Math.floor((cells.length - 1) / 7);
+	const allCells = buildMonthCells(year, monthIndex);
+	const weekdayLabels =
+		options.weekdayLabels && options.weekdayLabels.length === 7
+			? options.weekdayLabels
+			: WEEKDAYS_MON_START;
 
-	const weekdays = el("div", { cls: "todo-cal__weekdays", parent: host });
-	for (const w of WEEKDAYS) el("div", { cls: "todo-cal__weekday", text: w, parent: weekdays });
+	const cells =
+		options.density === "two"
+			? getTwoRowCells(allCells, options.selected, options.today, year, monthIndex)
+			: allCells;
+
+	/*
+	 * 对齐重要日程：
+	 * - 完整 / 双行：顶栏「一…日」
+	 * - 单行：无顶栏，格内显示短星期
+	 */
+	const showHeader = options.density !== "one";
+	if (showHeader) {
+		const weekdays = el("div", { cls: "todo-cal__weekdays", parent: host });
+		for (const w of weekdayLabels) {
+			el("div", { cls: "todo-cal__weekday", text: w, parent: weekdays });
+		}
+	}
 
 	const days = el("div", { cls: "todo-cal__days", parent: host });
 	for (const cell of cells) {
-		let hidden = false;
-		if (options.density === "two") {
-			const rows = new Set([selectedRow, Math.min(selectedRow + 1, lastRow)]);
-			if (selectedRow === lastRow) rows.add(Math.max(0, selectedRow - 1));
-			hidden = !rows.has(cell.row);
-		}
-
-		const wd = WEEKDAYS[parseLocalDateKey(cell.iso).getDay()] ?? "";
 		const btn = el("button", {
 			cls: [
 				"todo-day",
@@ -88,7 +111,6 @@ export function renderCalendar(host: HTMLElement, options: CalendarRenderOptions
 				cell.outside ? "is-outside" : "",
 				cell.iso === options.today ? "is-today" : "",
 				cell.iso === options.selected ? "is-selected" : "",
-				hidden ? "is-hidden-row" : "",
 			],
 			parent: days,
 			attr: {
@@ -98,8 +120,16 @@ export function renderCalendar(host: HTMLElement, options: CalendarRenderOptions
 				"aria-pressed": String(cell.iso === options.selected),
 			},
 		});
+
+		if (options.density === "one") {
+			el("span", {
+				cls: "todo-day__wd",
+				text: weekdayLabels[cell.weekdayIndex] ?? "",
+				parent: btn,
+			});
+		}
+
 		el("span", { cls: "todo-day__num", text: String(cell.num), parent: btn });
-		el("span", { cls: "todo-day__wd", text: `周${wd}`, parent: btn });
 		const dots = el("span", { cls: "todo-day__dots", parent: btn });
 		for (const marker of options.getMarkers(cell.iso)) {
 			el("i", { cls: ["todo-dot", `todo-dot--${marker}`], parent: dots });
