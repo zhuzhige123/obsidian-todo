@@ -152,7 +152,7 @@ export function findTaskRowById(host: HTMLElement, taskId: string): HTMLElement 
 	const rows = host.querySelectorAll(".todo-task[data-id]");
 	for (let i = 0; i < rows.length; i++) {
 		const row = rows[i];
-		if (row instanceof HTMLElement && row.getAttribute("data-id") === taskId) {
+		if (row.instanceOf(HTMLElement) && row.getAttribute("data-id") === taskId) {
 			return row;
 		}
 	}
@@ -190,7 +190,7 @@ export function patchCheckStatesForPath(
 	const rows = host.querySelectorAll(".todo-task[data-id]");
 	for (let i = 0; i < rows.length; i++) {
 		const row = rows[i];
-		if (!(row instanceof HTMLElement)) continue;
+		if (!row.instanceOf(HTMLElement)) continue;
 		const id = row.getAttribute("data-id");
 		if (!id) continue;
 		const task = byId.get(id);

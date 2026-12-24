@@ -167,7 +167,8 @@ export function renderTaskGroup(parent: HTMLElement, options: TaskGroupOptions):
 				options.onRequestRootDraft(rootPath, collapseKey);
 			} else {
 				beginRootDraft(rootPath, collapseKey);
-				options.handlers.onNestCollapse?.(tasks[0]!, false);
+				const firstTask = tasks[0];
+				if (firstTask) options.handlers.onNestCollapse?.(firstTask, false);
 			}
 		});
 	}

@@ -38,6 +38,7 @@ import { renderStatsView } from "../ui/stats-view";
 import { renderTaskListView } from "../ui/task-list-view";
 import { renderMyDayEmpty } from "../ui/myday-empty";
 import { renderWeaveMyDaySection } from "../ui/weave-my-day-section";
+import { renderWeaveReaderMyDaySection } from "../ui/weave-reader-my-day-section";
 import {
 	fetchWeaveMyDayStudyDecks,
 	openWeaveDeckStudy,
@@ -46,6 +47,12 @@ import {
 	WEAVE_MY_DAY_PINNED_CHANGED_EVENT,
 	type WeaveMyDayDeckNode,
 } from "../integrations/weave-my-day";
+import {
+	fetchWeaveReaderMyDayPinnedBooks,
+	openWeaveReaderMyDayBook,
+	WEAVE_READER_MY_DAY_PINNED_CHANGED_EVENT,
+	type WeaveReaderMyDayPinnedBook,
+} from "../integrations/weave-reader-my-day";
 import { bindTaskListKeys } from "../ui/task-list-keys";
 import {
 	findTaskRowById,
@@ -67,6 +74,12 @@ import {
 } from "../ui/date-time-picker";
 import { createTodoSearchPanel, type TodoSearchPanel } from "../ui/search-panel";
 import { clearChildren, el } from "../ui/dom";
+import {
+	addMenuSubmenuGroup,
+	attachMenuApp,
+	preferDomMenu,
+} from "../utils/obsidian-menu";
+import { isInCenter, isInSidebar, moveViewToLocation } from "../utils/view-location";
 
 export const TODO_SIDEBAR_VIEW_TYPE = "todo-sidebar";
 
@@ -176,12 +189,19 @@ export class TodoSidebarView extends ItemView {
 			this.scheduleMyDayWeaveRefresh();
 		};
 		window.addEventListener(WEAVE_MY_DAY_PINNED_CHANGED_EVENT, onWeavePinChange);
+		window.addEventListener(WEAVE_READER_MY_DAY_PINNED_CHANGED_EVENT, onWeavePinChange);
 		this.register(() => {
 			window.removeEventListener(WEAVE_MY_DAY_PINNED_CHANGED_EVENT, onWeavePinChange);
+			window.removeEventListener(WEAVE_READER_MY_DAY_PINNED_CHANGED_EVENT, onWeavePinChange);
 		});
 		/* Weave 也会走 workspace.trigger；移动端 drawer 场景两条通道更稳 */
 		this.registerEvent(
 			this.app.workspace.on(WEAVE_MY_DAY_PINNED_CHANGED_EVENT as "layout-change", () => {
+				this.scheduleMyDayWeaveRefresh();
+			}),
+		);
+		this.registerEvent(
+			this.app.workspace.on(WEAVE_READER_MY_DAY_PINNED_CHANGED_EVENT as "layout-change", () => {
 				this.scheduleMyDayWeaveRefresh();
 			}),
 		);
@@ -687,97 +707,131 @@ export class TodoSidebarView extends ItemView {
 
 	private showToolsMenu(event: MouseEvent, anchor: HTMLElement): void {
 		const menu = new Menu();
-		const density = this.plugin.data.settings.calendarDensity;
-		const densites: Array<{ id: CalendarDensity; titleKey: MessageKey }> = [
-			{ id: "full", titleKey: "calendarFull" },
-			{ id: "two", titleKey: "calendarTwo" },
-			{ id: "one", titleKey: "calendarOne" },
-		];
-		for (const item of densites) {
-			menu.addItem((menuItem) => {
-				menuItem
-					.setTitle(this.t(item.titleKey))
-					.setChecked(density === item.id)
-					.onClick(() => {
-						this.plugin.data.settings.calendarDensity = item.id;
-						void this.plugin.savePluginData();
-						this.refreshDayView();
-					});
-			});
-		}
-		menu.addSeparator();
-		menu.addItem((menuItem) => {
-			menuItem
-				.setTitle(this.t("groupByDocument"))
-				.setChecked(this.plugin.data.settings.groupByDocument)
-				.onClick(() => {
-					this.plugin.data.settings.groupByDocument = !this.plugin.data.settings.groupByDocument;
-					void this.plugin.savePluginData();
-					this.refresh();
-				});
-		});
+		preferDomMenu(menu);
+		attachMenuApp(menu, this.app);
 
-		const listGroup = this.plugin.data.settings.listGroupMode;
-		const listGroupItems: Array<{ id: typeof listGroup; titleKey: MessageKey }> = [
-			{ id: "flat", titleKey: "settingsListGroupFlat" },
-			{ id: "document", titleKey: "settingsListGroupDocument" },
-			{ id: "tag", titleKey: "settingsListGroupTag" },
-		];
-		for (const item of listGroupItems) {
-			menu.addItem((menuItem) => {
+		addMenuSubmenuGroup(menu, { title: this.t("menuDayWorkspace"), icon: "calendar" }, (sub) => {
+			const density = this.plugin.data.settings.calendarDensity;
+			const densities: Array<{ id: CalendarDensity; titleKey: MessageKey }> = [
+				{ id: "full", titleKey: "calendarFull" },
+				{ id: "two", titleKey: "calendarTwo" },
+				{ id: "one", titleKey: "calendarOne" },
+			];
+			for (const item of densities) {
+				sub.addItem((menuItem) => {
+					menuItem
+						.setTitle(this.t(item.titleKey))
+						.setChecked(density === item.id)
+						.onClick(() => {
+							this.plugin.data.settings.calendarDensity = item.id;
+							void this.plugin.savePluginData();
+							this.refreshDayView();
+						});
+				});
+			}
+			sub.addSeparator();
+			sub.addItem((menuItem) => {
 				menuItem
-					.setTitle(this.t(item.titleKey))
-					.setChecked(listGroup === item.id)
+					.setTitle(this.t("groupByDocument"))
+					.setChecked(this.plugin.data.settings.groupByDocument)
 					.onClick(() => {
-						this.plugin.data.settings.listGroupMode = item.id;
+						this.plugin.data.settings.groupByDocument =
+							!this.plugin.data.settings.groupByDocument;
 						void this.plugin.savePluginData();
 						this.refresh();
 					});
 			});
-		}
-		menu.addItem((menuItem) => {
-			menuItem
-				.setTitle(this.t("settingsHideCompleted"))
-				.setChecked(this.plugin.data.settings.listHideCompleted)
-				.onClick(() => {
-					this.plugin.data.settings.listHideCompleted =
-						!this.plugin.data.settings.listHideCompleted;
-					void this.plugin.savePluginData();
-					this.refresh();
-				});
 		});
 
-		menu.addSeparator();
-		menu.addItem((menuItem) => {
-			menuItem
-				.setTitle(this.t("showListTab"))
-				.setChecked(this.isListTabEnabled())
-				.onClick(() => {
-					const next = !this.isListTabEnabled();
-					this.plugin.data.settings.showListTab = next;
-					void this.plugin.savePluginData();
-					if (!next && this.tab === "list") this.setTab("suggest");
-					else {
-						this.syncTabButtons();
-						this.refresh();
-					}
+		addMenuSubmenuGroup(menu, { title: this.t("menuTaskList"), icon: "list" }, (sub) => {
+			const listGroup = this.plugin.data.settings.listGroupMode;
+			const listGroupItems: Array<{ id: typeof listGroup; titleKey: MessageKey }> = [
+				{ id: "flat", titleKey: "menuListGroupFlat" },
+				{ id: "document", titleKey: "menuListGroupDocument" },
+				{ id: "tag", titleKey: "menuListGroupTag" },
+			];
+			for (const item of listGroupItems) {
+				sub.addItem((menuItem) => {
+					menuItem
+						.setTitle(this.t(item.titleKey))
+						.setChecked(listGroup === item.id)
+						.onClick(() => {
+							this.plugin.data.settings.listGroupMode = item.id;
+							void this.plugin.savePluginData();
+							this.refresh();
+						});
 				});
-		});
-		menu.addItem((menuItem) => {
-			menuItem
-				.setTitle(this.t("showStatsTab"))
-				.setChecked(this.isStatsTabEnabled())
-				.onClick(() => {
-					const next = !this.isStatsTabEnabled();
-					this.plugin.data.settings.showStatsTab = next;
-					void this.plugin.savePluginData();
-					if (!next && this.tab === "stats") this.setTab("suggest");
-					else {
-						this.syncTabButtons();
+			}
+			sub.addSeparator();
+			sub.addItem((menuItem) => {
+				menuItem
+					.setTitle(this.t("settingsHideCompleted"))
+					.setChecked(this.plugin.data.settings.listHideCompleted)
+					.onClick(() => {
+						this.plugin.data.settings.listHideCompleted =
+							!this.plugin.data.settings.listHideCompleted;
+						void this.plugin.savePluginData();
 						this.refresh();
-					}
-				});
+					});
+			});
 		});
+
+		addMenuSubmenuGroup(menu, { title: this.t("menuTabs"), icon: "layout-list" }, (sub) => {
+			sub.addItem((menuItem) => {
+				menuItem
+					.setTitle(this.t("showListTab"))
+					.setChecked(this.isListTabEnabled())
+					.onClick(() => {
+						const next = !this.isListTabEnabled();
+						this.plugin.data.settings.showListTab = next;
+						void this.plugin.savePluginData();
+						if (!next && this.tab === "list") this.setTab("suggest");
+						else {
+							this.syncTabButtons();
+							this.refresh();
+						}
+					});
+			});
+			sub.addItem((menuItem) => {
+				menuItem
+					.setTitle(this.t("showStatsTab"))
+					.setChecked(this.isStatsTabEnabled())
+					.onClick(() => {
+						const next = !this.isStatsTabEnabled();
+						this.plugin.data.settings.showStatsTab = next;
+						void this.plugin.savePluginData();
+						if (!next && this.tab === "stats") this.setTab("suggest");
+						else {
+							this.syncTabButtons();
+							this.refresh();
+						}
+					});
+			});
+		});
+
+		addMenuSubmenuGroup(menu, { title: this.t("menuViewLocation"), icon: "panel-right" }, (sub) => {
+			sub.addItem((menuItem) => {
+				menuItem
+					.setTitle(this.t("moveToContentArea"))
+					.setIcon("layout")
+					.setChecked(isInCenter(this.leaf))
+					.onClick(() => {
+						void moveViewToLocation(this, "center");
+					});
+			});
+			sub.addItem((menuItem) => {
+				menuItem
+					.setTitle(this.t("moveToSidebar"))
+					.setIcon("panel-right")
+					.setChecked(isInSidebar(this.leaf))
+					.onClick(() => {
+						/* 已在左/右侧栏则保持；默认落到右侧（含移动端侧栏抽屉） */
+						if (isInSidebar(this.leaf)) return;
+						void moveViewToLocation(this, "right");
+					});
+			});
+		});
+
 		menu.showAtMouseEvent(event);
 		anchor.classList.add("is-active");
 		window.setTimeout(() => anchor.classList.remove("is-active"), 200);
@@ -807,9 +861,9 @@ export class TodoSidebarView extends ItemView {
 		const top = scroller?.scrollTop ?? 0;
 		this.refresh();
 		if (!scroller) return;
-		requestAnimationFrame(() => {
+		window.requestAnimationFrame(() => {
 			scroller.scrollTop = top;
-			requestAnimationFrame(() => {
+			window.requestAnimationFrame(() => {
 				scroller.scrollTop = top;
 			});
 		});
@@ -817,7 +871,7 @@ export class TodoSidebarView extends ItemView {
 
 	private getScrollHost(): HTMLElement | null {
 		const content = this.containerEl.children[1];
-		if (content instanceof HTMLElement) return content;
+		if (content?.instanceOf(HTMLElement)) return content;
 		return this.rootEl;
 	}
 
@@ -874,7 +928,7 @@ export class TodoSidebarView extends ItemView {
 					if (shouldHideCompleted) {
 						const toRemove: HTMLElement[] = [];
 						host.querySelectorAll(".todo-task[data-id]").forEach((el) => {
-							if (!(el instanceof HTMLElement)) return;
+							if (!el.instanceOf(HTMLElement)) return;
 							const id = el.getAttribute("data-id");
 							const t = id ? byId.get(id) : undefined;
 							if (t && t.path === task.path && t.completed) toRemove.push(el);
@@ -994,15 +1048,29 @@ export class TodoSidebarView extends ItemView {
 		} catch {
 			weaveDecks = [];
 		}
+
+		let weaveBooks: WeaveReaderMyDayPinnedBook[] = [];
+		try {
+			weaveBooks = await fetchWeaveReaderMyDayPinnedBooks(this.app);
+		} catch {
+			weaveBooks = [];
+		}
+
 		if (searching) {
 			const q = query.trim().toLowerCase();
 			weaveDecks = weaveDecks.filter((deck) => deck.name.toLowerCase().includes(q));
+			weaveBooks = weaveBooks.filter((book) => {
+				const title = book.title.toLowerCase();
+				const author = book.author.toLowerCase();
+				return title.includes(q) || author.includes(q);
+			});
 		}
 
-		this.updateSearchMatch(tasks.length + weaveDecks.length, base.length + weaveDecks.length);
+		const weaveCount = weaveDecks.length + weaveBooks.length;
+		this.updateSearchMatch(tasks.length + weaveCount, base.length + weaveCount);
 
-		/* No open tasks / study decks and not searching → real empty state (never "no match"). */
-		if (!base.length && !weaveDecks.length && !searching) {
+		/* No open tasks / study decks / books and not searching → real empty state. */
+		if (!base.length && !weaveDecks.length && !weaveBooks.length && !searching) {
 			if (this.myDayHost !== host) return;
 			host.classList.add("is-empty");
 			renderMyDayEmpty(
@@ -1032,9 +1100,10 @@ export class TodoSidebarView extends ItemView {
 
 		const scroll = el("div", { cls: "todo-scroll", parent: host });
 		const hasWeave = weaveDecks.length > 0;
+		const hasBooks = weaveBooks.length > 0;
 		const hasTasks = tasks.length > 0;
 
-		if (!hasWeave && !hasTasks) {
+		if (!hasWeave && !hasTasks && !hasBooks) {
 			/* Reachable only while searching — non-search empty already returned above. */
 			el("div", { cls: "todo-empty", text: this.t("noMatch"), parent: scroll });
 			return;
@@ -1060,21 +1129,40 @@ export class TodoSidebarView extends ItemView {
 		}
 
 		if (hasTasks) {
-			const taskParent = hasWeave
-				? (() => {
-						const section = el("section", { cls: "todo-section", parent: scroll });
-						const sectionHead = el("div", { cls: "todo-section__head", parent: section });
-						el("div", {
-							cls: "todo-section__title",
-							text: this.t("myDayTasksSection"),
-							parent: sectionHead,
-						});
-						return section;
-					})()
-				: scroll;
+			const taskParent =
+				hasWeave || hasBooks
+					? (() => {
+							const section = el("section", { cls: "todo-section", parent: scroll });
+							const sectionHead = el("div", { cls: "todo-section__head", parent: section });
+							el("div", {
+								cls: "todo-section__title",
+								text: this.t("myDayTasksSection"),
+								parent: sectionHead,
+							});
+							return section;
+						})()
+					: scroll;
 			const handlers = this.rowHandlers();
 			const labels = this.rowLabels();
 			for (const task of tasks) renderTaskRow(taskParent, task, "myday", handlers, labels);
+		}
+
+		if (hasBooks) {
+			renderWeaveReaderMyDaySection(
+				scroll,
+				this.app,
+				weaveBooks,
+				{
+					sectionTitle: this.t("myDayBooksSection"),
+					continueReading: this.t("myDayContinueReading"),
+					translator: this.t("myDayBookTranslator"),
+				},
+				{
+					onContinueReading: (bookId) => {
+						void openWeaveReaderMyDayBook(this.app, bookId);
+					},
+				},
+			);
 		}
 	}
 

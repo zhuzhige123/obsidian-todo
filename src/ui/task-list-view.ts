@@ -68,10 +68,8 @@ export function renderTaskListView(host: HTMLElement, options: TaskListViewOptio
 
 	const requestRootDraft = (path: string, groupKey: string): void => {
 		beginRootDraft(path, groupKey);
-		handlers.onNestCollapse?.(
-			tasks.find((t) => t.path === path) ?? tasks[0]!,
-			false,
-		);
+		const nestTarget = tasks.find((t) => t.path === path) ?? tasks[0];
+		if (nestTarget) handlers.onNestCollapse?.(nestTarget, false);
 	};
 
 	if (options.groupMode === "flat") {

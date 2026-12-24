@@ -51,7 +51,7 @@ function getWeavePlugin(app: App): WeavePluginHost | null {
 		host = pluginsContainer.plugins[WEAVE_PLUGIN_ID];
 	}
 	if (!host || typeof host !== "object") return null;
-	return host as WeavePluginHost;
+	return host;
 }
 
 function getWeaveOfficialAPI(app: App): WeaveOfficialAPI | null {

@@ -45,7 +45,7 @@ export function renderWeaveMyDaySection(
 				type: "button",
 				"aria-label": `${labels.openStudy}: ${deck.name}`,
 			},
-		}) as HTMLButtonElement;
+		});
 
 		const twist = el("span", { cls: "todo-weave-deck-row__twist", parent: main });
 		if (deck.treeDepth > 0) {
@@ -90,7 +90,7 @@ export function renderWeaveMyDaySection(
 				"aria-label": labels.deckMenu,
 				title: labels.deckMenu,
 			},
-		}) as HTMLButtonElement;
+		});
 		setIcon(menuBtn, "more-horizontal");
 		menuBtn.addEventListener("click", (event) => {
 			event.preventDefault();

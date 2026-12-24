@@ -94,7 +94,7 @@ export function renderTaskDraftRow(options: TaskDraftRowOptions): HTMLElement {
 			spellcheck: "false",
 			autocomplete: "off",
 		},
-	}) as HTMLInputElement;
+	});
 	const restored = options.title?.trim() ? options.title : "";
 	if (restored) input.value = restored;
 

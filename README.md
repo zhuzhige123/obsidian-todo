@@ -1,15 +1,15 @@
-# TODO
+# Weave Todo
 
-A sidebar task manager for Obsidian with a native, minimal look. It does **not** keep a separate task database: Markdown notes remain the single source of truth. The plugin only scans checkbox tasks in your vault, offers light orchestration, and writes completion back to the notes.
+A sidebar task manager in the **Obsidian Weave** plugin series, with a native, minimal look. It does **not** keep a separate task database: Markdown notes remain the single source of truth. The plugin only scans checkbox tasks in your vault, offers light orchestration, and writes completion back to the notes.
 
 Interaction and information architecture are inspired by [Microsoft To Do](https://todo.microsoft.com/) (My Day, Suggestions, day-focused browsing)—adapted for a narrow sidebar and note-first workflows. This is about product rhythm and layering, not a pixel clone of wide-screen card UI.
 
-- Plugin id: `todo`
-- Display name: `TODO`
+- Plugin id: `todo` (install folder unchanged)
+- Display name: **Weave Todo**
 - Version: see [`manifest.json`](./manifest.json)
 - Compatible with common [Tasks](https://github.com/obsidian-tasks-group/obsidian-tasks) emoji markers
 - Min Obsidian: `1.8.7`
-- Standalone product (not bundled with Weave)
+- Part of the **Weave** series; usable alone, and optionally links with **Weave Review** / **Weave Reader**
 
 <p align="center">
   <img src="docs/images/overview-myday.png" alt="My Day empty state" />
@@ -32,14 +32,29 @@ Interaction and information architecture are inspired by [Microsoft To Do](https
 | Middle right | **Tasks** — vault-wide list with colored tag capsules and parent/child nesting |
 | Bottom | **Stats** — status share, tag ranking, needs attention |
 
-[中文说明](#todo-中文)
+[中文说明](#weave-todo-中文)
+
+---
+
+## Relation to the Weave series
+
+**No hard dependency.** Weave Todo works on its own as a sidebar task manager.
+
+With other Weave plugins installed and enabled:
+
+| Companion | In Weave Todo My Day |
+|-----------|----------------------|
+| **Weave Review** (`weave`) | Pinned memory decks with study counts; open study or the deck menu |
+| **Weave Reader** (`weave-epub-reader`) | Up to ~2 pinned book info cards; continue reading from the sidebar |
+
+Pinning is done in Weave Review / Weave Reader; Weave Todo only displays and opens them.
 
 ---
 
 ## Open the sidebar
 
 - Ribbon: check-square icon
-- Command palette: **Open sidebar**
+- Command palette: **Open sidebar** / **Open Weave Todo**
 - View type: `todo-sidebar` (pin to left or right sidebar)
 
 Toolbar (left → right, roughly):
@@ -204,7 +219,7 @@ Indent defines parent/child (spaces or tabs; tab ≈ 2 spaces wide).
 
 ## Settings
 
-**Settings → TODO**
+**Settings → Weave Todo**
 
 | Setting | Detail |
 |---------|--------|
@@ -237,7 +252,7 @@ Download `main.js`, `manifest.json`, and `styles.css` from [Releases](https://gi
 
 `<vault>/.obsidian/plugins/todo/`
 
-Enable **TODO** under Community plugins.
+Enable **Weave Todo** under Community plugins.
 
 ### Build from source
 
@@ -291,21 +306,21 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 ## Repository
 
 - GitHub: https://github.com/zhuzhige123/obsidian-todo  
-- Author: https://github.com/zhuzhige123  
+- Author: **Rabbit (zhuzhige)** · https://github.com/zhuzhige123  
 
 ---
 ---
 
-# TODO（中文）
+# Weave Todo（中文）
 
-这是一款贴合 Obsidian 原生极简风格的侧边栏任务管理插件，不维护独立任务数据库，以 Markdown 笔记为唯一真实数据源，仅负责扫描汇总库内勾选任务、提供轻量编排与回写能力；交互与信息架构参考 [微软 To Do](https://todo.microsoft.com/) 的分层节奏，在窄侧栏中提供「我的一天」手动挑选专注任务、系统推送建议、按日日历工作台、全库浏览与负荷查看能力，只借鉴产品逻辑而非像素复刻宽屏卡片样式，让任务始终锚定在你的笔记原文之上。
+**Obsidian Weave 插件系列**中的侧边栏任务管理插件：贴合 Obsidian 原生极简风格，不维护独立任务数据库，以 Markdown 笔记为唯一真实数据源，仅负责扫描汇总库内勾选任务、提供轻量编排与回写能力；交互与信息架构参考 [微软 To Do](https://todo.microsoft.com/) 的分层节奏，在窄侧栏中提供「我的一天」手动挑选专注任务、系统推送建议、按日日历工作台、全库浏览与负荷查看能力，只借鉴产品逻辑而非像素复刻宽屏卡片样式，让任务始终锚定在你的笔记原文之上。
 
-- 插件 id：`todo`
-- 显示名：`TODO`
+- 插件 id：`todo`（安装目录不变）
+- 显示名：**Weave Todo**
 - 当前版本：见 [`manifest.json`](./manifest.json)
 - 兼容：[Tasks](https://github.com/obsidian-tasks-group/obsidian-tasks) 常用 emoji 语法
 - 最低 Obsidian：`1.8.7`
-- 独立产品（非 Weave 主插件捆绑）
+- 属于 **Weave** 系列；可单独使用，也可与 **Weave Review** / **Weave Reader** 联动
 
 <p align="center">
   <img src="docs/images/overview-myday.png" alt="我的一天空态" />
@@ -328,14 +343,29 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 | 中右 | **任务列表** — 全库列表、多彩标签胶囊与父子嵌套 |
 | 下 | **统计** — 状态占比、标签排行、需要关注 |
 
-[Back to English](#todo)
+[Back to English](#weave-todo)
+
+---
+
+## 与 Weave 系列的关系
+
+**无硬依赖。** Weave Todo 可单独作为侧边栏任务管理使用。
+
+若已安装并启用其它 Weave 插件：
+
+| 配套插件 | 在 Weave Todo「我的一天」中 |
+|----------|---------------------------|
+| **Weave Review**（`weave`） | 钉住的记忆牌组与学习计数；可开学习或牌组菜单 |
+| **Weave Reader**（`weave-epub-reader`） | 最多约 2 本钉住书籍信息卡；可从侧栏继续阅读 |
+
+钉住操作在 Weave Review / Weave Reader 侧完成；Weave Todo 只负责展示与打开。
 
 ---
 
 ## 打开方式
 
 - 左侧功能区（Ribbon）方框勾选图标
-- 命令面板：`打开侧边栏` / `Open sidebar`
+- 命令面板：`打开侧边栏` / `打开 Weave Todo`
 - 视图类型：`todo-sidebar`（可钉在左右侧栏）
 
 顶部工具栏（从左到右，大致）：
@@ -481,7 +511,7 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 
 ## 设置
 
-**设置 → TODO**：界面语言、父子勾选联动、嵌套引导线、排除文件夹。  
+**设置 → Weave Todo**：界面语言、父子勾选联动、嵌套引导线、排除文件夹。  
 侧栏「更多」还可切换日历密度、分组、页签显隐、隐藏已完成等。
 
 ---
@@ -504,7 +534,7 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 
 `<vault>/.obsidian/plugins/todo/`
 
-启用 **TODO**。
+启用 **Weave Todo**。
 
 ### 从源码 / 开发
 
@@ -544,4 +574,4 @@ npm run verify:obsidian-community
 ## 仓库
 
 - GitHub：https://github.com/zhuzhige123/obsidian-todo  
-- Author：https://github.com/zhuzhige123  
+- 作者：**Rabbit (zhuzhige)** · https://github.com/zhuzhige123  

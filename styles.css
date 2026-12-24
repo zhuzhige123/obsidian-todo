@@ -738,6 +738,344 @@ body.is-phone .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:focu
 	height: 16px;
 }
 
+.todo-sidebar .todo-weave-books {
+	--todo-weave-book-card-radius: 12px;
+	--todo-weave-book-card-padding: 12px;
+	--todo-weave-book-cover-width: 72px;
+	--todo-weave-chip-size: 11px;
+	--epub-progress-tone-start: color-mix(in srgb, var(--text-faint) 78%, var(--background-modifier-border));
+	--epub-progress-tone-low: #6d9eff;
+	--epub-progress-tone-mid: #4ec7d8;
+	--epub-progress-tone-high: #f0b44b;
+	--epub-progress-tone-near: #ff8f5c;
+	--epub-progress-tone-complete: #3ecf8e;
+	--epub-progress-ring-track: color-mix(in srgb, var(--background-modifier-border) 82%, var(--text-faint));
+	--epub-progress-ring-accent: color-mix(in srgb, var(--interactive-accent) 64%, var(--text-muted));
+	--epub-progress-ring-center: color-mix(in srgb, var(--background-primary) 98%, transparent);
+	--epub-progress-ring-center-inset: color-mix(in srgb, var(--background-primary) 99%, transparent);
+	--epub-progress-ring-size: 40px;
+	--epub-progress-ring-font-size: 10px;
+	--epub-progress-ring-stroke: 6px;
+	--epub-book-rating-accent: #c9a227;
+	margin-top: 4px;
+	margin-bottom: 8px;
+}
+
+.todo-sidebar .todo-weave-book-list {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.todo-sidebar .todo-weave-book-card {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	box-sizing: border-box;
+	width: 100%;
+	margin: 0;
+	padding: var(--todo-weave-book-card-padding);
+	border-radius: var(--todo-weave-book-card-radius);
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-primary);
+	box-shadow: var(--shadow-s, 0 1px 2px rgba(0, 0, 0, 0.06));
+	cursor: pointer;
+}
+
+.todo-sidebar .todo-weave-book-card:hover {
+	border-color: color-mix(in srgb, var(--interactive-accent) 28%, var(--background-modifier-border));
+	background: color-mix(in srgb, var(--background-modifier-hover) 35%, var(--background-primary));
+}
+
+.todo-sidebar .todo-weave-book-card__main {
+	display: grid;
+	grid-template-columns: var(--todo-weave-book-cover-width) minmax(0, 1fr) auto;
+	column-gap: 10px;
+	row-gap: 8px;
+	align-items: start;
+}
+
+.todo-sidebar .todo-weave-book-card__cover {
+	position: relative;
+	overflow: hidden;
+	border-radius: 8px;
+	aspect-ratio: 2 / 3;
+	background: var(--background-secondary);
+}
+
+.todo-sidebar .todo-weave-book-card__cover-img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.todo-sidebar .todo-weave-book-card__cover-placeholder {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+	color: var(--text-faint);
+}
+
+.todo-sidebar .todo-weave-book-card__cover-placeholder svg {
+	width: 18px;
+	height: 18px;
+}
+
+.todo-sidebar .todo-weave-book-card__body {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+	padding-top: 2px;
+}
+
+.todo-sidebar .todo-weave-book-card__title {
+	margin: 0;
+	font-size: calc(var(--font-ui-small) * 1.05);
+	font-weight: 650;
+	line-height: 1.3;
+	letter-spacing: -0.02em;
+	color: var(--text-normal);
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.todo-sidebar .todo-weave-book-card__author,
+.todo-sidebar .todo-weave-book-card__translator,
+.todo-sidebar .todo-weave-book-card__publisher {
+	margin: 0;
+	font-size: 12.5px;
+	line-height: 1.35;
+	color: var(--text-muted);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.todo-sidebar .todo-weave-book-card__meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	margin: 2px 0 0;
+	font-size: 12px;
+	line-height: 1.35;
+	color: var(--text-faint);
+}
+
+.todo-sidebar .todo-weave-book-card__meta-item {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.todo-sidebar .todo-weave-book-card__quote {
+	margin: 2px 0 0;
+	font-size: 12px;
+	line-height: 1.4;
+	color: var(--text-faint);
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.todo-sidebar .todo-weave-book-card__chips.card-stats-chips {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	margin-top: 6px;
+}
+
+.todo-sidebar .todo-weave-book-card .card-stat-chip {
+	display: inline-flex;
+	align-items: center;
+	max-width: 100%;
+	padding: 2px 7px;
+	border-radius: 999px;
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 70%, var(--text-faint));
+	background: color-mix(in srgb, var(--background-secondary) 55%, var(--background-primary));
+	color: var(--text-muted);
+	font-size: calc(var(--todo-weave-chip-size) * 0.98);
+	font-weight: 500;
+	line-height: 1.35;
+	letter-spacing: 0.01em;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.todo-sidebar .todo-weave-book-card .card-stat-chip.is-rating {
+	color: var(--epub-book-rating-accent, #c9a227);
+	border-color: color-mix(in srgb, var(--epub-book-rating-accent, #c9a227) 45%, var(--background-modifier-border));
+	background: color-mix(in srgb, var(--epub-book-rating-accent, #c9a227) 14%, transparent);
+	font-variant-numeric: tabular-nums;
+}
+
+.todo-sidebar .todo-weave-book-card .card-stat-chip.is-format {
+	color: color-mix(in srgb, var(--interactive-accent) 76%, var(--text-muted));
+	background: color-mix(in srgb, var(--interactive-accent) 11%, var(--background-primary));
+	border-color: color-mix(in srgb, var(--interactive-accent) 24%, var(--background-modifier-border));
+}
+
+.todo-sidebar .todo-weave-book-card__progress-badge.epub-progress-ring-badge {
+	--epub-progress-ring-fill: 0%;
+	--epub-progress-ring-color: var(--epub-progress-ring-accent);
+	width: var(--epub-progress-ring-size);
+	height: var(--epub-progress-ring-size);
+	flex: 0 0 var(--epub-progress-ring-size);
+	margin-top: 2px;
+	align-self: start;
+	border: none;
+	padding: 0;
+	border-radius: 50%;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	position: relative;
+	color: var(--text-normal);
+	font-size: var(--epub-progress-ring-font-size);
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	background:
+		radial-gradient(
+			circle at center,
+			var(--epub-progress-ring-center) 52%,
+			transparent 53%
+		),
+		conic-gradient(
+			from -90deg,
+			var(--epub-progress-ring-color) 0 var(--epub-progress-ring-fill),
+			var(--epub-progress-ring-track) var(--epub-progress-ring-fill) 100%
+		);
+	box-shadow:
+		inset 0 0 0 1px color-mix(in srgb, var(--background-modifier-border) 72%, transparent),
+		0 2px 6px rgba(0, 0, 0, 0.04);
+	cursor: default;
+	user-select: none;
+}
+
+.todo-sidebar .todo-weave-book-card__progress-badge.epub-progress-ring-badge::after {
+	content: "";
+	position: absolute;
+	inset: var(--epub-progress-ring-stroke, 5px);
+	border-radius: 50%;
+	background: var(--epub-progress-ring-center-inset);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--background-modifier-border) 55%, transparent);
+	pointer-events: none;
+}
+
+.todo-sidebar .todo-weave-book-card .epub-progress-ring-badge-value {
+	position: relative;
+	z-index: 1;
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
+}
+
+.todo-sidebar .todo-weave-book-card__progress-badge.is-progress-start {
+	--epub-progress-ring-color: var(--epub-progress-tone-start);
+}
+
+.todo-sidebar .todo-weave-book-card__progress-badge.is-progress-start .epub-progress-ring-badge-value {
+	color: var(--text-faint);
+}
+
+.todo-sidebar .todo-weave-book-card__progress-badge.is-progress-low {
+	--epub-progress-ring-color: var(--epub-progress-tone-low);
+}
+
+.todo-sidebar .todo-weave-book-card__progress-badge.is-progress-mid {
+	--epub-progress-ring-color: var(--epub-progress-tone-mid);
+}
+
+.todo-sidebar .todo-weave-book-card__progress-badge.is-progress-high {
+	--epub-progress-ring-color: var(--epub-progress-tone-high);
+}
+
+.todo-sidebar .todo-weave-book-card__progress-badge.is-progress-near {
+	--epub-progress-ring-color: var(--epub-progress-tone-near);
+}
+
+.todo-sidebar .todo-weave-book-card__progress-badge.is-progress-complete {
+	--epub-progress-ring-color: var(--epub-progress-tone-complete);
+}
+
+.todo-sidebar .todo-weave-book-card__progress-badge.is-progress-complete .epub-progress-ring-badge-value {
+	color: color-mix(in srgb, var(--epub-progress-tone-complete) 72%, var(--text-normal));
+}
+
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-book-card__cta.clickable-icon,
+.todo-sidebar-view .todo-sidebar button.todo-weave-book-card__cta.clickable-icon,
+body.is-mobile .todo-sidebar button.todo-weave-book-card__cta.clickable-icon,
+body.is-phone .todo-sidebar button.todo-weave-book-card__cta.clickable-icon,
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:hover,
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:focus,
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:active,
+.todo-sidebar-view .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:hover,
+.todo-sidebar-view .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:focus,
+.todo-sidebar-view .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:active,
+body.is-mobile .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:hover,
+body.is-mobile .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:focus,
+body.is-mobile .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:active,
+body.is-phone .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:hover,
+body.is-phone .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:focus,
+body.is-phone .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:active {
+	appearance: none;
+	-webkit-appearance: none;
+	-moz-appearance: none;
+	width: 100%;
+	height: auto;
+	min-width: 0;
+	min-height: 36px;
+	padding: 0 12px;
+	border: none;
+	border-width: 0;
+	border-color: transparent;
+	border-radius: var(--clickable-icon-radius, 999px);
+	box-shadow: none;
+	outline: none;
+	background: transparent;
+	background-color: transparent;
+	color: var(--text-normal);
+	font: inherit;
+	font-size: 13px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	line-height: 1.3;
+	cursor: pointer;
+	filter: none;
+	opacity: 1;
+}
+
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:hover,
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:focus-visible,
+.todo-sidebar-view .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:hover,
+.todo-sidebar-view .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:focus-visible,
+body.is-mobile .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:hover,
+body.is-phone .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:hover {
+	background-color: var(--background-modifier-hover);
+	color: var(--text-normal);
+	box-shadow: none;
+	border: none;
+	filter: none;
+	opacity: 1;
+}
+
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:focus-visible,
+.todo-sidebar-view .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
 /*
  * Task rows — single-line flex:
  * [check] [twist?] title …… [tag capsules] [date chips] [+]
@@ -871,31 +1209,507 @@ body.is-phone .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:focu
 	transition: none !important;
 }
 
+/* ===== Weave accent bar（与系列设置标题同款） ===== */
+.weave-with-accent-bar {
+	position: relative;
+	padding-left: 16px;
+}
+
+.weave-with-accent-bar::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 50%;
+	transform: translateY(-50%);
+	width: 4px;
+	height: 1em;
+	border-radius: 2px;
+}
+
+.weave-accent-purple::before {
+	background: linear-gradient(135deg, rgba(168, 85, 247, 0.8), rgba(147, 51, 234, 0.6));
+}
+
+.weave-accent-pink::before {
+	background: linear-gradient(135deg, rgba(236, 72, 153, 0.8), rgba(219, 39, 119, 0.6));
+}
+
+.weave-accent-blue::before {
+	background: linear-gradient(135deg, rgba(59, 130, 246, 0.8), rgba(37, 99, 235, 0.6));
+}
+
+.weave-accent-cyan::before {
+	background: linear-gradient(135deg, rgba(6, 182, 212, 0.8), rgba(14, 165, 233, 0.6));
+}
+
+.weave-accent-green::before {
+	background: linear-gradient(135deg, rgba(34, 197, 94, 0.8), rgba(22, 163, 74, 0.6));
+}
+
+.weave-accent-orange::before {
+	background: linear-gradient(135deg, rgba(249, 115, 22, 0.8), rgba(234, 88, 12, 0.6));
+}
+
+.weave-accent-yellow::before {
+	background: linear-gradient(135deg, rgba(234, 179, 8, 0.8), rgba(202, 138, 4, 0.6));
+}
+
+.weave-accent-red::before {
+	background: linear-gradient(135deg, rgba(239, 68, 68, 0.8), rgba(220, 38, 38, 0.6));
+}
+
+.weave-with-accent-bar.mobile {
+	padding-left: 12px;
+}
+
+.weave-section-header-row {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2, 0.5rem);
+	margin-bottom: var(--size-4-4, 1rem);
+}
+
+.weave-section-header-row > .weave-with-accent-bar {
+	flex: 1;
+	min-width: 0;
+	margin-bottom: 0;
+}
+
+/* ===== Plugin Settings（对齐 Reader epub-settings-panel） ===== */
+.todo-settings-root {
+	--todo-settings-font-size-title: var(--font-ui-medium, 1rem);
+	--todo-settings-font-size-label: var(--font-ui-small, 0.95rem);
+	--todo-settings-font-size-desc: var(--font-ui-smaller, 0.85rem);
+	--todo-settings-gap-xs: 0.25rem;
+	--todo-settings-gap-sm: 0.35rem;
+	--todo-settings-gap-md: 0.75rem;
+	--todo-settings-gap-lg: 1rem;
+	--todo-settings-gap-xl: 1.5rem;
+	--todo-settings-panel-padding: 1rem;
+	--todo-settings-row-padding-y: 1.25rem;
+	--todo-settings-row-padding-x: 1.5rem;
+	--todo-settings-radius-row: 14px;
+	--todo-settings-radius-panel: 18px;
+	display: flex;
+	flex-direction: column;
+	gap: var(--todo-settings-gap-lg);
+	padding: 0 0.5rem 1.5rem;
+	min-width: 0;
+}
+
+.todo-settings-tabs {
+	min-width: 0;
+}
+
+.todo-tab-navigation {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--todo-settings-gap-sm);
+	min-width: 0;
+}
+
+.todo-tab-navigation--plain {
+	background: transparent;
+	border: none;
+	border-radius: 0;
+	padding: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.todo-tab-navigation--plain::-webkit-scrollbar {
+	display: none;
+}
+
+.todo-settings-root button.todo-tab-button,
+.todo-settings-root button.todo-tab-button:hover,
+.todo-settings-root button.todo-tab-button:focus,
+.todo-settings-root button.todo-tab-button:active {
+	appearance: none;
+	-webkit-appearance: none;
+	height: auto;
+	min-height: 0;
+	margin: 0;
+	padding: 0.45rem 0.85rem;
+	border: none;
+	border-width: 0;
+	border-radius: var(--radius-s, 8px);
+	background: transparent;
+	background-color: transparent;
+	color: var(--text-muted);
+	font: inherit;
+	font-size: var(--todo-settings-font-size-label);
+	font-weight: 500;
+	line-height: 1.3;
+	box-shadow: none;
+	cursor: pointer;
+}
+
+.todo-settings-root button.todo-tab-button:hover {
+	background: var(--background-modifier-hover);
+	background-color: var(--background-modifier-hover);
+	color: var(--text-normal);
+	border: none;
+	box-shadow: none;
+}
+
+.todo-settings-root button.todo-tab-button.is-active,
+.todo-settings-root button.todo-tab-button.is-active:hover,
+.todo-settings-root button.todo-tab-button.is-active:focus,
+.todo-settings-root button.todo-tab-button.is-active:active {
+	background: var(--interactive-accent);
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+	border: none;
+	box-shadow: none;
+}
+
+.todo-settings-root button.todo-tab-button.is-active:hover {
+	background: var(--interactive-accent-hover);
+	background-color: var(--interactive-accent-hover);
+}
+
+.todo-settings-root button.todo-tab-button:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+.todo-settings-tab-panel {
+	display: flex;
+	flex-direction: column;
+	gap: var(--todo-settings-gap-xl);
+	min-width: 0;
+}
+
+.todo-about-info-rows {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	min-width: 0;
+	padding: 0.35rem 0;
+}
+
+.todo-about-info-row {
+	display: grid;
+	grid-template-columns: minmax(6.5rem, 9rem) minmax(0, 1fr);
+	gap: var(--todo-settings-gap-md);
+	align-items: start;
+	padding: 0.55rem 0.15rem;
+	background: transparent;
+	border: none;
+	border-radius: 0;
+	box-shadow: none;
+}
+
+.todo-about-info-label {
+	color: var(--text-normal);
+	font-size: var(--todo-settings-font-size-label);
+	font-weight: 600;
+	line-height: 1.5;
+}
+
+.todo-about-info-value {
+	color: var(--text-muted);
+	font-size: var(--todo-settings-font-size-desc);
+	line-height: 1.55;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.todo-about-strip {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 0.25rem;
+	min-width: 0;
+	width: 100%;
+}
+
+.todo-settings-root .todo-about-strip-btn {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0.3rem;
+	width: 100%;
+	margin: 0;
+	padding: 0.55rem 0.35rem;
+	border: none;
+	border-radius: var(--radius-s, 8px);
+	background: transparent;
+	color: var(--text-muted);
+	font-size: var(--todo-settings-font-size-desc);
+	font-weight: 500;
+	line-height: 1.3;
+	box-shadow: none;
+	cursor: pointer;
+	user-select: none;
+}
+
+.todo-settings-root .todo-about-strip-btn:hover,
+.todo-settings-root .todo-about-strip-btn:focus-visible {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.todo-settings-root .todo-about-strip-btn:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+.todo-about-strip-icon,
+.todo-about-strip-btn .todo-brand-icon {
+	display: block;
+	width: 18px;
+	height: 18px;
+	flex-shrink: 0;
+}
+
+.todo-about-strip-icon svg {
+	width: 18px;
+	height: 18px;
+	display: block;
+}
+
+.todo-about-strip-label {
+	display: block;
+	min-width: 0;
+	text-align: center;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	max-width: 100%;
+}
+
+.todo-about-platforms {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	min-width: 0;
+	margin-top: 0.35rem;
+}
+
+.todo-settings-root .todo-about-platform-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.75rem;
+	width: 100%;
+	margin: 0;
+	padding: 0.65rem 0.35rem;
+	border: none;
+	border-radius: var(--radius-s, 8px);
+	background: transparent;
+	box-shadow: none;
+	cursor: pointer;
+	user-select: none;
+}
+
+.todo-settings-root .todo-about-platform-row:hover,
+.todo-settings-root .todo-about-platform-row:focus-visible {
+	background: var(--background-modifier-hover);
+}
+
+.todo-settings-root .todo-about-platform-row:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+.todo-about-platform-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 1.5rem;
+	height: 1.5rem;
+	margin-top: 0.1rem;
+	color: var(--text-muted);
+}
+
+.todo-about-platform-icon .todo-brand-icon {
+	width: 18px;
+	height: 18px;
+	display: block;
+}
+
+.todo-about-platform-text {
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.todo-about-platform-title {
+	display: block;
+	color: var(--text-normal);
+	font-size: var(--todo-settings-font-size-label);
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.todo-about-platform-desc {
+	display: block;
+	color: var(--text-muted);
+	font-size: var(--todo-settings-font-size-desc);
+	line-height: 1.5;
+}
+
+.todo-about-plugin-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	min-width: 0;
+	border: none;
+	background: transparent;
+	box-shadow: none;
+}
+
+.todo-settings-root .todo-about-plugin-row {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.2rem;
+	width: 100%;
+	margin: 0;
+	padding: 0.65rem 0.35rem;
+	border: none;
+	border-radius: var(--radius-s, 8px);
+	background: transparent;
+	box-shadow: none;
+	cursor: pointer;
+	user-select: none;
+}
+
+.todo-settings-root .todo-about-plugin-row:hover,
+.todo-settings-root .todo-about-plugin-row:focus-visible {
+	background: var(--background-modifier-hover);
+}
+
+.todo-settings-root .todo-about-plugin-row:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+.todo-about-plugin-title {
+	display: block;
+	color: var(--text-normal);
+	font-size: var(--todo-settings-font-size-label);
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.todo-about-plugin-desc {
+	display: block;
+	color: var(--text-muted);
+	font-size: var(--todo-settings-font-size-desc);
+	line-height: 1.5;
+}
+
+.todo-settings-section {
+	display: flex;
+	flex-direction: column;
+	gap: var(--todo-settings-gap-lg);
+	min-width: 0;
+}
+
+.todo-settings-group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--todo-settings-gap-xs);
+	min-width: 0;
+}
+
+.todo-settings-group--panel {
+	padding: var(--todo-settings-panel-padding);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--todo-settings-radius-panel);
+	background: color-mix(in oklab, var(--background-primary), var(--background-secondary) 26%);
+}
+
+.todo-settings-group-header {
+	display: flex;
+	flex-direction: column;
+	gap: var(--todo-settings-gap-sm);
+	padding-bottom: 0.4rem;
+}
+
+.todo-settings-group-title {
+	margin: 0;
+	font-size: var(--todo-settings-font-size-title);
+	font-weight: 600;
+	color: var(--text-normal);
+	line-height: 1.4;
+}
+
+.todo-settings-group-description {
+	margin: 0;
+	font-size: var(--todo-settings-font-size-desc);
+	color: var(--text-muted);
+	line-height: 1.55;
+}
+
+.todo-native-settings-host {
+	display: flex;
+	flex-direction: column;
+	gap: var(--todo-settings-gap-md);
+	min-width: 0;
+}
+
+.todo-native-settings-host > .setting-item {
+	border: none;
+	border-radius: var(--todo-settings-radius-row);
+	background: var(--background-secondary);
+	padding: var(--todo-settings-row-padding-y) var(--todo-settings-row-padding-x);
+}
+
+.todo-native-settings-host > .setting-item .setting-item-info {
+	min-width: 0;
+}
+
+.todo-native-settings-host > .setting-item .setting-item-name {
+	font-size: var(--todo-settings-font-size-label);
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.todo-native-settings-host > .setting-item .setting-item-description {
+	font-size: var(--todo-settings-font-size-desc);
+	line-height: 1.55;
+	color: var(--text-muted);
+}
+
 .todo-excluded-folders {
-	margin: 0 0 12px;
+	display: flex;
+	flex-direction: column;
+	gap: var(--todo-settings-gap-md);
+	min-width: 0;
+	margin: 0;
 }
 
 .todo-excluded-folders__empty {
-	margin: 0 0 10px;
-	color: var(--text-faint);
-	font-size: 12.5px;
+	margin: 0;
+	padding: var(--todo-settings-row-padding-y) var(--todo-settings-row-padding-x);
+	border-radius: var(--todo-settings-radius-row);
+	background: var(--background-secondary);
+	color: var(--text-muted);
+	font-size: var(--todo-settings-font-size-desc);
+	line-height: 1.55;
 }
 
 .todo-excluded-folders__list {
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
-	margin-bottom: 10px;
+	gap: var(--todo-settings-gap-xs);
+	margin: 0;
 }
 
 .todo-excluded-folders__row.setting-item {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 8px;
-	padding: 6px 8px;
+	gap: 0.75rem;
+	padding: 0.75rem 1rem;
 	border: none;
-	border-radius: var(--radius-s, 4px);
+	border-radius: var(--todo-settings-radius-row);
 	background: var(--background-secondary);
 }
 
@@ -905,7 +1719,7 @@ body.is-phone .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:focu
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	font-family: var(--font-monospace);
-	font-size: 12px;
+	font-size: var(--todo-settings-font-size-desc);
 	color: var(--text-normal);
 }
 
@@ -916,9 +1730,11 @@ body.is-phone .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:focu
 .todo-excluded-folders__add-row.setting-item {
 	display: flex;
 	align-items: center;
-	gap: 8px;
-	padding: 0;
+	gap: 0.75rem;
+	padding: var(--todo-settings-row-padding-y) var(--todo-settings-row-padding-x);
 	border: none;
+	border-radius: var(--todo-settings-radius-row);
+	background: var(--background-secondary);
 }
 
 .todo-excluded-folders__input {
@@ -931,11 +1747,35 @@ body.is-phone .todo-sidebar button.todo-weave-deck-row__menu.clickable-icon:focu
 	background: var(--background-modifier-form-field);
 	color: var(--text-normal);
 	font: inherit;
-	font-size: 13px;
+	font-size: var(--todo-settings-font-size-desc);
 }
 
 .todo-excluded-folders__add {
 	flex: 0 0 auto;
+}
+
+@media (max-width: 720px) {
+	.todo-native-settings-host > .setting-item,
+	.todo-excluded-folders__add-row.setting-item {
+		padding: var(--todo-settings-panel-padding);
+	}
+
+	.todo-about-info-row {
+		grid-template-columns: 1fr;
+		gap: var(--todo-settings-gap-sm);
+	}
+
+	.todo-about-strip {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.todo-settings-group--panel {
+		padding: calc(var(--todo-settings-panel-padding) - 0.1rem);
+	}
+
+	.todo-settings-root button.todo-tab-button {
+		padding: 0.45rem 0.75rem;
+	}
 }
 
 .todo-sidebar .todo-task:hover:not(.todo-task--draft) {

@@ -6,9 +6,18 @@ import {
 	commitExcludedFolder,
 	resolveVaultFolder,
 } from "../ui/folder-suggest";
+import { applyObsidianTooltip } from "../utils/obsidian-tooltip";
+import { renderAboutSettings } from "./todo-settings-about";
+import {
+	createPlainTabBar,
+	createSettingsPanel,
+	createSettingsRoot,
+	type TodoSettingsTabId,
+} from "./todo-settings-chrome";
 
 export class TodoSettingTab extends PluginSettingTab {
 	plugin: TodoPlugin;
+	private activeTab: TodoSettingsTabId = "basic";
 
 	constructor(app: App, plugin: TodoPlugin) {
 		super(app, plugin);
@@ -32,11 +41,38 @@ export class TodoSettingTab extends PluginSettingTab {
 		containerEl.empty();
 		const t = (key: Parameters<TodoPlugin["t"]>[0], vars?: Record<string, string | number>) =>
 			this.plugin.t(key, vars);
+
+		const root = createSettingsRoot(containerEl);
+		createPlainTabBar(root, {
+			tabs: [
+				{ id: "basic", label: t("settingsTabBasic") },
+				{ id: "about", label: t("settingsTabAbout") },
+			],
+			activeId: this.activeTab,
+			onChange: (id) => {
+				this.activeTab = id;
+				this.renderSettings();
+			},
+		});
+
+		const content = root.createDiv({ cls: "todo-settings-tab-panel" });
+		if (this.activeTab === "about") {
+			renderAboutSettings(content, this.plugin);
+			return;
+		}
+		this.renderBasicSettings(content);
+	}
+
+	private renderBasicSettings(root: HTMLElement): void {
+		const t = (key: Parameters<TodoPlugin["t"]>[0], vars?: Record<string, string | number>) =>
+			this.plugin.t(key, vars);
 		const settings = this.plugin.data.settings;
 
-		new Setting(containerEl).setName(t("pluginName")).setHeading();
-
-		new Setting(containerEl)
+		const interfacePanel = createSettingsPanel(root, {
+			title: t("settingsInterface"),
+			accent: "cyan",
+		});
+		new Setting(interfacePanel.host)
 			.setName(t("settingsLanguage"))
 			.setDesc(t("settingsLanguageDesc"))
 			.addDropdown((dropdown) => {
@@ -53,8 +89,11 @@ export class TodoSettingTab extends PluginSettingTab {
 				});
 			});
 
-		new Setting(containerEl).setName(t("settingsNestHeading")).setHeading();
-		new Setting(containerEl)
+		const nestPanel = createSettingsPanel(root, {
+			title: t("settingsNestHeading"),
+			accent: "purple",
+		});
+		new Setting(nestPanel.host)
 			.setName(t("settingsParentChildCheckLink"))
 			.setDesc(t("settingsParentChildCheckLinkDesc"))
 			.addToggle((toggle) => {
@@ -65,7 +104,7 @@ export class TodoSettingTab extends PluginSettingTab {
 					this.plugin.refreshOpenViews();
 				});
 			});
-		new Setting(containerEl)
+		new Setting(nestPanel.host)
 			.setName(t("settingsShowNestGuideLines"))
 			.setDesc(t("settingsShowNestGuideLinesDesc"))
 			.addToggle((toggle) => {
@@ -76,7 +115,7 @@ export class TodoSettingTab extends PluginSettingTab {
 					this.plugin.refreshOpenViews();
 				});
 			});
-		new Setting(containerEl)
+		new Setting(nestPanel.host)
 			.setName(t("settingsEnableTaskMotion"))
 			.setDesc(t("settingsEnableTaskMotionDesc"))
 			.addToggle((toggle) => {
@@ -88,7 +127,7 @@ export class TodoSettingTab extends PluginSettingTab {
 					this.renderSettings();
 				});
 			});
-		new Setting(containerEl)
+		new Setting(nestPanel.host)
 			.setName(t("settingsAutoCollapseOnParentComplete"))
 			.setDesc(t("settingsAutoCollapseOnParentCompleteDesc"))
 			.addToggle((toggle) => {
@@ -100,16 +139,19 @@ export class TodoSettingTab extends PluginSettingTab {
 				});
 			});
 
-		new Setting(containerEl).setName(t("settingsExclude")).setHeading();
-		new Setting(containerEl).setName(t("settingsExclude")).setDesc(t("settingsExcludeDesc"));
-		this.renderExcludedFolders(containerEl);
+		const excludePanel = createSettingsPanel(root, {
+			title: t("settingsExclude"),
+			accent: "cyan",
+			description: t("settingsExcludeDesc"),
+		});
+		this.renderExcludedFolders(excludePanel.host);
 	}
 
-	private renderExcludedFolders(containerEl: HTMLElement): void {
+	private renderExcludedFolders(hostEl: HTMLElement): void {
 		const t = (key: Parameters<TodoPlugin["t"]>[0], vars?: Record<string, string | number>) =>
 			this.plugin.t(key, vars);
 		const settings = this.plugin.data.settings;
-		const host = containerEl.createDiv({ cls: "todo-excluded-folders" });
+		const host = hostEl.createDiv({ cls: "todo-excluded-folders" });
 
 		const persist = async (folders: string[]) => {
 			settings.excludeFolders = folders;
@@ -135,11 +177,11 @@ export class TodoSettingTab extends PluginSettingTab {
 					cls: "todo-excluded-folders__row setting-item",
 					attr: { role: "listitem" },
 				});
-				row.createSpan({
+				const pathEl = row.createSpan({
 					cls: "todo-excluded-folders__path",
 					text: folder,
-					attr: { title: folder },
 				});
+				applyObsidianTooltip(pathEl, folder);
 				const remove = row.createEl("button", {
 					cls: "clickable-icon todo-excluded-folders__remove",
 					attr: {
@@ -148,6 +190,7 @@ export class TodoSettingTab extends PluginSettingTab {
 					},
 				});
 				setIcon(remove, "trash");
+				applyObsidianTooltip(remove, `${t("settingsExcludeRemove")} ${folder}`);
 				remove.addEventListener("click", () => {
 					void persist(settings.excludeFolders.filter((item) => item !== folder));
 				});

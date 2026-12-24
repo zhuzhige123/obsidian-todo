@@ -106,7 +106,7 @@ function findRowByTaskId(host: HTMLElement, taskId: string): HTMLElement | null 
 	const rows = host.querySelectorAll(".todo-task[data-id]");
 	for (let i = 0; i < rows.length; i++) {
 		const row = rows[i];
-		if (row instanceof HTMLElement && row.getAttribute("data-id") === taskId) {
+		if (row.instanceOf(HTMLElement) && row.getAttribute("data-id") === taskId) {
 			return row;
 		}
 	}
@@ -116,7 +116,7 @@ function findRowByTaskId(host: HTMLElement, taskId: string): HTMLElement | null 
 /** Drop any mounted draft rows (and empty child rails they alone occupied). */
 export function removeDraftRowsInPlace(host: HTMLElement): void {
 	host.querySelectorAll('.todo-task[data-draft="true"]').forEach((node) => {
-		if (!(node instanceof HTMLElement)) return;
+		if (!node.instanceOf(HTMLElement)) return;
 		const inner = node.parentElement;
 		node.remove();
 		if (!(inner instanceof HTMLElement)) return;
@@ -250,8 +250,8 @@ export function renderTaskForest(options: RenderTaskForestOptions): TaskTreeNode
 		draft?.kind === "root" &&
 		(options.groupKey == null || draft.groupKey === options.groupKey);
 
-	if (showRootDraft && draft) {
-		renderDraftFor(options.parent, draft, 0, false, draftHandlers!);
+	if (showRootDraft && draft && draftHandlers) {
+		renderDraftFor(options.parent, draft, 0, false, draftHandlers);
 	}
 
 	const renderNode = (host: HTMLElement, node: TaskTreeNode): void => {

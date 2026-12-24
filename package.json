@@ -1,7 +1,7 @@
 {
 	"name": "todo",
-	"version": "1.2.4",
-	"description": "Obsidian sidebar TODO plugin with My Day, suggestions, calendar workspace, and statistics.",
+	"version": "1.2.5",
+	"description": "Weave series Obsidian sidebar task plugin with My Day, suggestions, calendar workspace, and statistics.",
 	"main": "main.js",
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
@@ -14,9 +14,11 @@
 	"keywords": [
 		"obsidian",
 		"plugin",
+		"weave",
 		"todo",
 		"tasks"
 	],
+	"author": "Rabbit (zhuzhige)",
 	"license": "MIT",
 	"devDependencies": {
 		"@eslint/json": "^0.14.0",

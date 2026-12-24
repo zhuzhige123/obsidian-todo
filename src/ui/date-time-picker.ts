@@ -468,7 +468,7 @@ function openDateTimePanel(
 					"aria-label": "HH",
 					value: pad2(draftHour),
 				},
-			}) as HTMLInputElement;
+			});
 			/* Hour steppers sit to the LEFT of the hour input. */
 			hourField.appendChild(createSpin("hour", hourInput));
 			hourField.appendChild(hourInput);
@@ -495,7 +495,7 @@ function openDateTimePanel(
 					"aria-label": "MM",
 					value: pad2(draftMinute),
 				},
-			}) as HTMLInputElement;
+			});
 			minuteField.appendChild(createSpin("minute", minuteInput));
 
 			const applyFromInputs = (forceDirty = true): void => {
