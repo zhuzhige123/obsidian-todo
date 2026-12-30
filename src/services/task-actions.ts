@@ -2,6 +2,8 @@ import type { App } from "obsidian";
 import { Notice, TFile } from "obsidian";
 import { TASK_MAX_DEPTH } from "../constants";
 import type { ParsedTask } from "../types";
+import type { MessageKey } from "../i18n";
+import { rt } from "../i18n/runtime-t";
 import {
 	applyDueToTaskLine,
 	buildTaskMarkdownLine,
@@ -14,6 +16,10 @@ import { collectDescendantIds } from "./task-tree";
 import { toLocalDateKey } from "../utils/dates";
 
 export type TaskWriteResult = { line: number; path: string };
+
+function notice(key: MessageKey): void {
+	new Notice(rt(key));
+}
 
 function applyCompletedMarkers(line: string, completed: boolean): string {
 	let next = toggleTaskLineCompleted(line, completed);
@@ -34,7 +40,7 @@ async function writeInsert(
 ): Promise<TaskWriteResult | null> {
 	const abstract = app.vault.getAbstractFileByPath(path);
 	if (!(abstract instanceof TFile)) {
-		new Notice("无法写入：文件不存在");
+		notice("noticeFileMissing");
 		return null;
 	}
 	let writtenAt = insertAfterLine + 1;
@@ -64,7 +70,7 @@ export async function setTaskCompleted(
 ): Promise<boolean> {
 	const abstract = app.vault.getAbstractFileByPath(task.path);
 	if (!(abstract instanceof TFile)) {
-		new Notice("无法写入：文件不存在");
+		notice("noticeFileMissing");
 		return false;
 	}
 
@@ -114,7 +120,7 @@ export async function setTaskCompleted(
 		return true;
 	} catch (error) {
 		console.error(error);
-		new Notice("完成状态写入失败");
+		notice("noticeCompleteFailed");
 		return false;
 	}
 }
@@ -130,11 +136,11 @@ export async function insertSubtask(
 ): Promise<TaskWriteResult | null> {
 	const trimmed = title.trim();
 	if (!trimmed) {
-		new Notice("子任务标题不能为空");
+		notice("noticeSubtaskTitleEmpty");
 		return null;
 	}
 	if (parent.depth >= TASK_MAX_DEPTH) {
-		new Notice("已达最大嵌套层级");
+		notice("noticeMaxNesting");
 		return null;
 	}
 
@@ -154,7 +160,7 @@ export async function insertSubtask(
 		dueTime,
 	);
 	const result = await writeInsert(app, parent.path, insertAfterLine, newLine);
-	if (!result) new Notice("新增子任务失败");
+	if (!result) notice("noticeInsertSubtaskFailed");
 	return result;
 }
 
@@ -169,7 +175,7 @@ export async function insertSiblingTask(
 ): Promise<TaskWriteResult | null> {
 	const trimmed = title.trim();
 	if (!trimmed) {
-		new Notice("任务标题不能为空");
+		notice("noticeTaskTitleEmpty");
 		return null;
 	}
 
@@ -189,7 +195,7 @@ export async function insertSiblingTask(
 		dueTime,
 	);
 	const result = await writeInsert(app, anchor.path, insertAfterLine, newLine);
-	if (!result) new Notice("新增任务失败");
+	if (!result) notice("noticeInsertTaskFailed");
 	return result;
 }
 
@@ -204,7 +210,7 @@ export async function insertRootTask(
 ): Promise<TaskWriteResult | null> {
 	const trimmed = title.trim();
 	if (!trimmed) {
-		new Notice("任务标题不能为空");
+		notice("noticeTaskTitleEmpty");
 		return null;
 	}
 
@@ -213,7 +219,7 @@ export async function insertRootTask(
 		sameFile.length > 0 ? Math.max(...sameFile.map((t) => t.line)) : -1;
 	const newLine = buildTaskMarkdownLine("", trimmed, due, dueTime);
 	const result = await writeInsert(app, path, insertAfterLine, newLine);
-	if (!result) new Notice("新增任务失败");
+	if (!result) notice("noticeInsertTaskFailed");
 	return result;
 }
 
@@ -226,7 +232,7 @@ export async function setTaskDue(
 ): Promise<boolean> {
 	const abstract = app.vault.getAbstractFileByPath(task.path);
 	if (!(abstract instanceof TFile)) {
-		new Notice("无法写入：文件不存在");
+		notice("noticeFileMissing");
 		return false;
 	}
 	try {
@@ -239,7 +245,7 @@ export async function setTaskDue(
 		return true;
 	} catch (error) {
 		console.error(error);
-		new Notice("截止日期写入失败");
+		notice("noticeDueFailed");
 		return false;
 	}
 }
@@ -273,7 +279,7 @@ export async function indentTask(
 	fileTasks: ParsedTask[],
 ): Promise<boolean> {
 	if (task.depth >= TASK_MAX_DEPTH) {
-		new Notice("已达最大嵌套层级");
+		notice("noticeMaxNesting");
 		return false;
 	}
 	const prev = previousSibling(task, fileTasks);
@@ -281,7 +287,7 @@ export async function indentTask(
 
 	const abstract = app.vault.getAbstractFileByPath(task.path);
 	if (!(abstract instanceof TFile)) {
-		new Notice("无法写入：文件不存在");
+		notice("noticeFileMissing");
 		return false;
 	}
 
@@ -301,7 +307,7 @@ export async function indentTask(
 		return true;
 	} catch (error) {
 		console.error(error);
-		new Notice("缩进失败");
+		notice("noticeIndentFailed");
 		return false;
 	}
 }
@@ -316,7 +322,7 @@ export async function outdentTask(
 
 	const abstract = app.vault.getAbstractFileByPath(task.path);
 	if (!(abstract instanceof TFile)) {
-		new Notice("无法写入：文件不存在");
+		notice("noticeFileMissing");
 		return false;
 	}
 
@@ -341,7 +347,7 @@ export async function outdentTask(
 		return true;
 	} catch (error) {
 		console.error(error);
-		new Notice("取消缩进失败");
+		notice("noticeOutdentFailed");
 		return false;
 	}
 }

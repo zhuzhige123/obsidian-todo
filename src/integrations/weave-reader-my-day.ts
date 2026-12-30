@@ -2,6 +2,7 @@
  * Weave Reader ↔ Todo「我的一天」只读桥：读取钉住书籍并打开继续阅读。
  */
 import type { App } from "obsidian";
+import { getPluginHost } from "../utils/plugin-host";
 
 export const WEAVE_READER_PLUGIN_ID = "weave-epub-reader";
 export const WEAVE_READER_MY_DAY_PINNED_CHANGED_EVENT =
@@ -46,47 +47,14 @@ type WeaveReaderPluginHost = {
 	getOfficialAPI?: () => WeaveReaderOfficialAPI;
 };
 
-function getReaderPlugin(app: App): WeaveReaderPluginHost | null {
-	const pluginsContainer = (
-		app as {
-			plugins?: {
-				getPlugin?: (id: string) => unknown;
-				plugins?: Record<string, unknown>;
-			};
-		}
-	).plugins;
-	const getPlugin = pluginsContainer?.getPlugin;
-	let host: unknown = null;
-	if (typeof getPlugin === "function") {
-		host = getPlugin.call(pluginsContainer, WEAVE_READER_PLUGIN_ID);
-	}
-	if ((!host || typeof host !== "object") && pluginsContainer?.plugins) {
-		host = pluginsContainer.plugins[WEAVE_READER_PLUGIN_ID];
-	}
-	if (!host || typeof host !== "object") return null;
-	return host;
-}
-
 function getReaderOfficialAPI(app: App): WeaveReaderOfficialAPI | null {
-	const host = getReaderPlugin(app);
+	const host = getPluginHost(app, WEAVE_READER_PLUGIN_ID) as WeaveReaderPluginHost | null;
 	if (!host || typeof host.getOfficialAPI !== "function") return null;
 	try {
 		return host.getOfficialAPI();
 	} catch {
 		return null;
 	}
-}
-
-export function isWeaveReaderMyDayAvailable(app: App): boolean {
-	const api = getReaderOfficialAPI(app);
-	if (!api || typeof api.getMyDayPinnedBooks !== "function") {
-		return false;
-	}
-	const caps = api.getInfo?.()?.capabilities;
-	if (caps && caps.myDayPinnedBooks === false) {
-		return false;
-	}
-	return true;
 }
 
 export async function fetchWeaveReaderMyDayPinnedBooks(

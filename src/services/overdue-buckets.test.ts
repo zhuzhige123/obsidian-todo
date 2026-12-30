@@ -41,11 +41,11 @@ describe("groupOverdueTasks", () => {
 			],
 			today,
 		);
-		const map = Object.fromEntries(sections.map((s) => [s.title, s.tasks.map((t) => t.title)]));
-		assert.deepEqual(map["去年及更久"], ["old"]);
-		assert.deepEqual(map["更早"], ["earlier"]);
-		assert.deepEqual(map["最近一个月"], ["month"]);
-		assert.deepEqual(map["上周"], ["lastweek"]);
-		assert.deepEqual(map["本周更早"], ["thisweek"]);
+		const map = Object.fromEntries(sections.map((s) => [s.id, s.tasks.map((t) => t.title)]));
+		assert.deepEqual(map["older-than-year"], ["old"]);
+		assert.deepEqual(map["earlier"], ["earlier"]);
+		assert.deepEqual(map["past-month"], ["month"]);
+		assert.deepEqual(map["last-week"], ["lastweek"]);
+		assert.deepEqual(map["earlier-this-week"], ["thisweek"]);
 	});
 });

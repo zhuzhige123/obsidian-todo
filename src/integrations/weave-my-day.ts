@@ -2,6 +2,7 @@
  * Weave ↔ Todo「我的一天」只读桥：读取钉住且今日有可学的牌组树，并打开学习。
  */
 import type { App } from "obsidian";
+import { getPluginHost } from "../utils/plugin-host";
 
 export const WEAVE_PLUGIN_ID = "weave";
 export const WEAVE_MY_DAY_PINNED_CHANGED_EVENT = "weave:my-day-pinned-decks-changed";
@@ -32,41 +33,14 @@ type WeavePluginHost = {
 	getOfficialAPI?: () => WeaveOfficialAPI;
 };
 
-function getWeavePlugin(app: App): WeavePluginHost | null {
-	const pluginsContainer = (
-		app as {
-			plugins?: {
-				getPlugin?: (id: string) => unknown;
-				plugins?: Record<string, unknown>;
-			};
-		}
-	).plugins;
-	const getPlugin = pluginsContainer?.getPlugin;
-	let host: unknown = null;
-	if (typeof getPlugin === "function") {
-		host = getPlugin.call(pluginsContainer, WEAVE_PLUGIN_ID);
-	}
-	/* 移动端偶发 getPlugin 未就绪时，回退直读已启用插件表 */
-	if ((!host || typeof host !== "object") && pluginsContainer?.plugins) {
-		host = pluginsContainer.plugins[WEAVE_PLUGIN_ID];
-	}
-	if (!host || typeof host !== "object") return null;
-	return host;
-}
-
 function getWeaveOfficialAPI(app: App): WeaveOfficialAPI | null {
-	const host = getWeavePlugin(app);
+	const host = getPluginHost(app, WEAVE_PLUGIN_ID) as WeavePluginHost | null;
 	if (!host || typeof host.getOfficialAPI !== "function") return null;
 	try {
 		return host.getOfficialAPI();
 	} catch {
 		return null;
 	}
-}
-
-export function isWeaveAvailable(app: App): boolean {
-	const api = getWeaveOfficialAPI(app);
-	return Boolean(api && typeof api.getMyDayStudyDecks === "function");
 }
 
 export async function fetchWeaveMyDayStudyDecks(app: App): Promise<WeaveMyDayDeckNode[]> {

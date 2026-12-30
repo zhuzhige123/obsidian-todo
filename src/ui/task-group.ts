@@ -1,6 +1,7 @@
 import { setIcon } from "obsidian";
 import type { ParsedTask } from "../types";
 import { noteDisplayName } from "../utils/note-path";
+import { applyObsidianTooltip } from "../utils/obsidian-tooltip";
 import { el } from "./dom";
 import { renderTagChip } from "./tag-chip";
 import {
@@ -24,7 +25,7 @@ export type TaskGroupVariant = "document" | "tag";
 export interface TaskGroupChip {
 	/** Visible label — `#` already stripped for tag chips. */
 	label: string;
-	/** Native tooltip; for tags this is the raw `#tag`. */
+	/** Hover tip; for tags this is the raw `#tag`. */
 	tooltip: string;
 	/**
 	 * Stable key for hash color. Omit for neutral capsule (e.g. untagged).
@@ -116,11 +117,13 @@ export function renderTaskGroup(parent: HTMLElement, options: TaskGroupOptions):
 		parent: head,
 		attr: {
 			type: "button",
-			title: variant === "document" ? (options.tooltip ?? title) : undefined,
 			"aria-expanded": String(!collapsed),
 			"aria-label": ariaLabel || title,
 		},
 	});
+	if (variant === "document") {
+		applyObsidianTooltip(toggle, options.tooltip ?? title);
+	}
 
 	const chevron = el("span", {
 		cls: "todo-group__chevron",
@@ -145,16 +148,17 @@ export function renderTaskGroup(parent: HTMLElement, options: TaskGroupOptions):
 	el("span", { cls: "todo-group__count", text: options.countLabel, parent: toggle });
 
 	if (canAddRoot && rootPath) {
+		const addRootLabel = options.addRootLabel ?? "新增任务";
 		const add = el("button", {
 			cls: ["todo-group__add", "clickable-icon"],
 			parent: head,
 			attr: {
 				type: "button",
-				title: options.addRootLabel ?? "新增任务",
-				"aria-label": options.addRootLabel ?? "新增任务",
+				"aria-label": addRootLabel,
 			},
 		});
 		safeSetIcon(add, "plus");
+		applyObsidianTooltip(add, addRootLabel);
 		add.addEventListener("click", (event) => {
 			event.preventDefault();
 			event.stopPropagation();

@@ -22,11 +22,12 @@ export function groupOverdueTasks(tasks: ParsedTask[], today: string): OverdueSe
 	const thisWeekStart = startOfWeekMonday(today);
 	const lastWeekStart = addDays(thisWeekStart, -7);
 
-	const olderThanYear: OverdueSection = { id: "older-than-year", title: "去年及更久", tasks: [] };
-	const earlier: OverdueSection = { id: "earlier", title: "更早", tasks: [] };
-	const pastMonth: OverdueSection = { id: "past-month", title: "最近一个月", tasks: [] };
-	const lastWeek: OverdueSection = { id: "last-week", title: "上周", tasks: [] };
-	const earlierThisWeek: OverdueSection = { id: "earlier-this-week", title: "本周更早", tasks: [] };
+	/* Titles are filled by the view via i18n keys keyed on `id`. */
+	const olderThanYear: OverdueSection = { id: "older-than-year", title: "", tasks: [] };
+	const earlier: OverdueSection = { id: "earlier", title: "", tasks: [] };
+	const pastMonth: OverdueSection = { id: "past-month", title: "", tasks: [] };
+	const lastWeek: OverdueSection = { id: "last-week", title: "", tasks: [] };
+	const earlierThisWeek: OverdueSection = { id: "earlier-this-week", title: "", tasks: [] };
 
 	const sorted = [...tasks].sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""));
 	for (const task of sorted) {

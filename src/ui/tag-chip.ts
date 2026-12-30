@@ -1,3 +1,4 @@
+import { applyObsidianTooltip } from "../utils/obsidian-tooltip";
 import { el } from "./dom";
 import { tagColorSlot } from "./tag-color";
 
@@ -12,7 +13,7 @@ export interface TagChipOptions {
 /** Shared Morandi capsule used by tag group headers and stats ranking. */
 export function renderTagChip(parent: HTMLElement, options: TagChipOptions): HTMLElement {
 	const colorKey = options.colorKey?.trim();
-	return el("span", {
+	const chip = el("span", {
 		cls: [
 			"todo-chip",
 			"todo-group__chip",
@@ -21,8 +22,9 @@ export function renderTagChip(parent: HTMLElement, options: TagChipOptions): HTM
 		text: options.label,
 		parent,
 		attr: {
-			title: options.tooltip,
 			"data-tag-color": colorKey ? String(tagColorSlot(colorKey)) : undefined,
 		},
 	});
+	applyObsidianTooltip(chip, options.tooltip);
+	return chip;
 }

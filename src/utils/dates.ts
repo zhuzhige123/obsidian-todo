@@ -1,3 +1,5 @@
+import { rt } from "../i18n/runtime-t";
+
 /** Local calendar YYYY-MM-DD (vault-facing dates, not UTC). */
 export function toLocalDateKey(date: Date = new Date()): string {
 	const y = date.getFullYear();
@@ -11,21 +13,49 @@ export function parseLocalDateKey(key: string): Date {
 	return new Date(y, (m || 1) - 1, d || 1, 12, 0, 0, 0);
 }
 
-export function formatShortDate(key: string, todayKey: string): string {
-	if (key === todayKey) return "今天";
-	const date = parseLocalDateKey(key);
-	return `${date.getMonth() + 1}月${date.getDate()}日`;
+/** Sunday-start weekday short labels (locale-aware). */
+export function weekdayLabelsSunStart(): string[] {
+	return [
+		rt("weekdaySun"),
+		rt("weekdayMon"),
+		rt("weekdayTue"),
+		rt("weekdayWed"),
+		rt("weekdayThu"),
+		rt("weekdayFri"),
+		rt("weekdaySat"),
+	];
 }
 
-/** Capsule label: `12月21日` or `12月21日 09:30` (never uses “今天” in capsules). */
+/** Monday-start weekday short labels (locale-aware). */
+export function weekdayLabelsMonStart(): string[] {
+	const sun = weekdayLabelsSunStart();
+	return [...sun.slice(1), sun[0]];
+}
+
+export function formatShortDate(key: string, todayKey: string): string {
+	if (key === todayKey) return rt("dateToday");
+	const date = parseLocalDateKey(key);
+	return rt("dateShort", {
+		month: date.getMonth() + 1,
+		day: date.getDate(),
+	});
+}
+
+/** Capsule label: never uses “today” in capsules. */
 export function formatDueCapsule(dateKey: string, time: string | null = null): string {
 	const date = parseLocalDateKey(dateKey);
-	const day = `${date.getMonth() + 1}月${date.getDate()}日`;
+	const day = rt("dateShort", {
+		month: date.getMonth() + 1,
+		day: date.getDate(),
+	});
 	return time ? `${day} ${time}` : day;
 }
 
 export function formatMonthTitle(date: Date): string {
-	return `${date.getMonth() + 1}月 ${date.getFullYear()}`;
+	return rt("dateMonthTitle", {
+		month: date.getMonth() + 1,
+		year: date.getFullYear(),
+	});
 }
 
 /** Normalize loose hour/minute input to HH:mm or null. */
@@ -38,9 +68,13 @@ export function normalizeTimeInput(hour: string, minute: string): string | null 
 }
 
 export function formatDayHeading(key: string): string {
-	const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 	const date = parseLocalDateKey(key);
-	return `${date.getMonth() + 1}月${date.getDate()}日 · 周${WEEKDAYS[date.getDay()]}`;
+	const weekday = weekdayLabelsSunStart()[date.getDay()] ?? "";
+	return rt("dateHeading", {
+		month: date.getMonth() + 1,
+		day: date.getDate(),
+		weekday,
+	});
 }
 
 export function addDays(key: string, delta: number): string {

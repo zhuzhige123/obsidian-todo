@@ -1,12 +1,14 @@
 import type { ParsedTask } from "../types";
 import { computeCheckState } from "../services/task-tree";
-import { el } from "./dom";
+import { pruneEmptyChildrenRail } from "./task-dom";
 import { setTaskCollapsed } from "./task-forest";
 import {
 	clearAutoCollapsedByCheck,
 	isAutoCollapsedByCheck,
 	markAutoCollapsedByCheck,
 } from "./task-session";
+
+export { findTaskRowById } from "./task-dom";
 
 /** Shared ease-out motion timings (ms). */
 export const MOTION = {
@@ -148,17 +150,6 @@ export async function playTaskCheckMotion(
 	if (check instanceof HTMLElement) check.classList.remove("is-erasing");
 }
 
-export function findTaskRowById(host: HTMLElement, taskId: string): HTMLElement | null {
-	const rows = host.querySelectorAll(".todo-task[data-id]");
-	for (let i = 0; i < rows.length; i++) {
-		const row = rows[i];
-		if (row.instanceOf(HTMLElement) && row.getAttribute("data-id") === taskId) {
-			return row;
-		}
-	}
-	return null;
-}
-
 /** Apply settled checkbox / done classes without destroying the row. */
 export function applyCheckStateToRow(
 	row: HTMLElement,
@@ -206,23 +197,5 @@ export function removeTaskRowLocally(row: HTMLElement): void {
 	const parentRail = target.parentElement;
 	target.remove();
 	if (!(parentRail instanceof HTMLElement)) return;
-	if (!parentRail.classList.contains("todo-tree-children__inner")) return;
-	if (parentRail.childElementCount > 0) return;
-	const children = parentRail.parentElement;
-	if (!(children instanceof HTMLElement) || !children.classList.contains("todo-tree-children")) {
-		return;
-	}
-	const treeNode = children.parentElement;
-	children.remove();
-	if (!(treeNode instanceof HTMLElement)) return;
-	const parentRow = treeNode.querySelector(":scope > .todo-task");
-	parentRow?.classList.remove("has-children");
-	const twist = parentRow?.querySelector(":scope > .todo-task__twist");
-	if (twist instanceof HTMLElement) {
-		const spacer = el("span", {
-			cls: "todo-task__twist-spacer",
-			attr: { "aria-hidden": "true" },
-		});
-		twist.replaceWith(spacer);
-	}
+	pruneEmptyChildrenRail(parentRail, { replaceTwistWithSpacer: true });
 }

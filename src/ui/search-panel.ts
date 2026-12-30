@@ -1,5 +1,6 @@
 import { Menu, setIcon, TFolder, type App } from "obsidian";
 import { SEARCH_FIELD_OPTIONS } from "../services/task-search";
+import { applyObsidianTooltip } from "../utils/obsidian-tooltip";
 import { el, clearChildren } from "./dom";
 
 export interface TodoSearchPanelHosts {
@@ -7,6 +8,8 @@ export interface TodoSearchPanelHosts {
 	getTags: () => string[];
 	onQueryChange: (query: string) => void;
 	placeholder?: string;
+	clearLabel?: string;
+	clearAriaLabel?: string;
 }
 
 export interface TodoSearchPanel {
@@ -103,12 +106,15 @@ export function createTodoSearchPanel(hosts: TodoSearchPanelHosts): TodoSearchPa
 	const matchCount = el("span", { cls: "todo-match-count", parent: wrapper });
 	matchCount.hidden = true;
 
+	const clearLabel = hosts.clearLabel ?? "Clear";
+	const clearAria = hosts.clearAriaLabel ?? clearLabel;
 	const clearBtn = el("button", {
 		cls: "todo-search-clear",
 		parent: wrapper,
-		attr: { type: "button", "aria-label": "清除搜索", title: "清除" },
+		attr: { type: "button", "aria-label": clearAria },
 	});
 	setIcon(clearBtn, "x");
+	applyObsidianTooltip(clearBtn, clearLabel);
 	clearBtn.hidden = true;
 
 	const optionsMenu = el("div", { cls: PORTAL_OPTIONS });

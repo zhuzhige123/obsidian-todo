@@ -13,26 +13,20 @@ import {
 	type TaskRowOptions,
 } from "./task-row";
 import { el } from "./dom";
+import { findTaskRowById, pruneEmptyChildrenRail } from "./task-dom";
 import {
 	clearTaskDraft,
 	getSelectedTaskId,
 	getTaskDraft,
+	isTaskCollapsed,
 	setSelectedTaskId,
+	setTaskCollapsed,
 	setTaskDraft,
 	type TaskDraft,
 } from "./task-session";
 
-/** Session-persistent collapse state for nested task parents. */
-const collapsedTaskIds = new Set<string>();
-
-export function isTaskCollapsed(taskId: string): boolean {
-	return collapsedTaskIds.has(taskId);
-}
-
-export function setTaskCollapsed(taskId: string, collapsed: boolean): void {
-	if (collapsed) collapsedTaskIds.add(taskId);
-	else collapsedTaskIds.delete(taskId);
-}
+export { isTaskCollapsed, setTaskCollapsed } from "./task-session";
+export { findTaskRowById } from "./task-dom";
 
 export interface TaskForestDraftHandlers {
 	labels: TaskDraftRowLabels;
@@ -88,7 +82,7 @@ function renderDraftFor(
 /** Begin a child draft under `parent` (expands parent; no-op if collapsed / max depth). */
 export function beginChildDraft(parent: ParsedTask): boolean {
 	if (parent.depth >= TASK_MAX_DEPTH) return false;
-	if (collapsedTaskIds.has(parent.id)) return false;
+	if (isTaskCollapsed(parent.id)) return false;
 	setTaskCollapsed(parent.id, false);
 	setSelectedTaskId(parent.id);
 	setTaskDraft({
@@ -102,17 +96,6 @@ export function beginChildDraft(parent: ParsedTask): boolean {
 	return true;
 }
 
-function findRowByTaskId(host: HTMLElement, taskId: string): HTMLElement | null {
-	const rows = host.querySelectorAll(".todo-task[data-id]");
-	for (let i = 0; i < rows.length; i++) {
-		const row = rows[i];
-		if (row.instanceOf(HTMLElement) && row.getAttribute("data-id") === taskId) {
-			return row;
-		}
-	}
-	return null;
-}
-
 /** Drop any mounted draft rows (and empty child rails they alone occupied). */
 export function removeDraftRowsInPlace(host: HTMLElement): void {
 	host.querySelectorAll('.todo-task[data-draft="true"]').forEach((node) => {
@@ -120,17 +103,7 @@ export function removeDraftRowsInPlace(host: HTMLElement): void {
 		const inner = node.parentElement;
 		node.remove();
 		if (!(inner instanceof HTMLElement)) return;
-		if (!inner.classList.contains("todo-tree-children__inner")) return;
-		if (inner.childElementCount > 0) return;
-		const children = inner.parentElement;
-		if (!(children instanceof HTMLElement) || !children.classList.contains("todo-tree-children")) {
-			return;
-		}
-		const treeNode = children.parentElement;
-		children.remove();
-		if (!(treeNode instanceof HTMLElement)) return;
-		const parentRow = treeNode.querySelector(":scope > .todo-task");
-		parentRow?.classList.remove("has-children");
+		pruneEmptyChildrenRail(inner);
 	});
 }
 
@@ -148,7 +121,7 @@ export function openChildDraftInPlace(
 	const draft = getTaskDraft();
 	if (!draft || draft.kind !== "child") return false;
 
-	const row = findRowByTaskId(host, parent.id);
+	const row = findTaskRowById(host, parent.id);
 	if (!row) return false;
 	const wrap = row.closest(".todo-tree-node");
 	if (!(wrap instanceof HTMLElement)) return false;
@@ -255,7 +228,7 @@ export function renderTaskForest(options: RenderTaskForestOptions): TaskTreeNode
 	}
 
 	const renderNode = (host: HTMLElement, node: TaskTreeNode): void => {
-		const collapsed = collapsedTaskIds.has(node.task.id);
+		const collapsed = isTaskCollapsed(node.task.id);
 		const childDraftHere =
 			!!draftHandlers &&
 			draft?.kind === "child" &&

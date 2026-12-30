@@ -2,7 +2,13 @@ import { ItemView, Menu, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import type TodoPlugin from "../main";
 import type { CalendarDensity, ParsedTask, SidebarTab } from "../types";
 import type { MessageKey } from "../i18n";
-import { formatDayHeading, parseLocalDateKey, toLocalDateKey } from "../utils/dates";
+import {
+	formatDayHeading,
+	parseLocalDateKey,
+	toLocalDateKey,
+	weekdayLabelsMonStart,
+	weekdayLabelsSunStart,
+} from "../utils/dates";
 import {
 	getMarkersForDay,
 	getSuggestionBuckets,
@@ -61,16 +67,19 @@ import {
 	removeTaskRowLocally,
 } from "../ui/task-check-motion";
 import {
+	activateTaskSession,
 	clearTaskDraft,
-	getSelectedTaskId,
+	createTaskSession,
+	disposeTaskSession,
 	getTaskDraft,
 	setSelectedTaskId,
 	type TaskDraft,
+	type TaskSessionStore,
 } from "../ui/task-session";
 import {
+	addDateTimePanelCloseListener,
 	closeActiveDateTimePanel,
 	isDateTimePanelOpen,
-	setDateTimePanelCloseListener,
 } from "../ui/date-time-picker";
 import { createTodoSearchPanel, type TodoSearchPanel } from "../ui/search-panel";
 import { clearChildren, el } from "../ui/dom";
@@ -79,6 +88,7 @@ import {
 	attachMenuApp,
 	preferDomMenu,
 } from "../utils/obsidian-menu";
+import { applyObsidianTooltip } from "../utils/obsidian-tooltip";
 import { isInCenter, isInSidebar, moveViewToLocation } from "../utils/view-location";
 
 export const TODO_SIDEBAR_VIEW_TYPE = "todo-sidebar";
@@ -116,19 +126,22 @@ export class TodoSidebarView extends ItemView {
 	private unbindListKeys: (() => void) | null = null;
 	/** Suppress index-driven refresh while a UI check-motion chain is running. */
 	private motionLock = 0;
-	/** Suppress vault→index→refresh after a local checkbox write (prevents scroll jump). */
-	private quietWrites = 0;
 	/** Date/time panel edited a row; refresh once the panel closes. */
 	private duePanelDirty = false;
 	/** Debounce Weave data-changed → My Day refresh. */
 	private weaveRefreshTimer: number | null = null;
-	/** 钉住变更时若不在「我的一天」，记下脏位；切回该页时确保刷到最新。 */
-	private weaveMyDayDirty = false;
+	/** Per-leaf draft / selection / collapse — not shared across sidebars. */
+	private readonly session: TaskSessionStore = createTaskSession();
+	private unsubDatePanelClose: (() => void) | null = null;
 
 	constructor(leaf: WorkspaceLeaf, plugin: TodoPlugin) {
 		super(leaf);
 		this.plugin = plugin;
 		this.tab = this.sanitizeTab(plugin.data.lastTab);
+	}
+
+	private activateSession(): void {
+		activateTaskSession(this.session);
 	}
 
 	getViewType(): string {
@@ -165,12 +178,14 @@ export class TodoSidebarView extends ItemView {
 	async onOpen(): Promise<void> {
 		this.unsubIndex?.();
 		this.unsubIndex = this.plugin.taskIndex.onChange(() => this.refresh());
-		setDateTimePanelCloseListener(() => {
+		this.unsubDatePanelClose?.();
+		this.unsubDatePanelClose = addDateTimePanelCloseListener(() => {
 			if (!this.duePanelDirty) return;
 			this.duePanelDirty = false;
 			/* Regroup overdue/today buckets without jumping the viewport. */
 			this.refreshPreservingScroll();
 		});
+		this.activateSession();
 		this.renderShell();
 		this.refresh();
 
@@ -180,6 +195,7 @@ export class TodoSidebarView extends ItemView {
 					this.searchPanel?.dismissSuggest();
 					return;
 				}
+				this.activateSession();
 				/* 从学习界面切回侧栏时刷新今日牌组计数 */
 				this.scheduleMyDayWeaveRefresh();
 			}),
@@ -216,7 +232,9 @@ export class TodoSidebarView extends ItemView {
 
 	async onClose(): Promise<void> {
 		closeActiveDateTimePanel();
-		setDateTimePanelCloseListener(null);
+		this.unsubDatePanelClose?.();
+		this.unsubDatePanelClose = null;
+		disposeTaskSession(this.session);
 		this.duePanelDirty = false;
 		if (this.weaveRefreshTimer != null) {
 			window.clearTimeout(this.weaveRefreshTimer);
@@ -231,11 +249,8 @@ export class TodoSidebarView extends ItemView {
 	}
 
 	private scheduleMyDayWeaveRefresh(): void {
-		if (this.tab !== "myday") {
-			/* 不在「我的一天」时先记脏，切回该页时必刷（移动端常见：先钉住再打开 Todo） */
-			this.weaveMyDayDirty = true;
-			return;
-		}
+		/* Off My Day: skip — switching back to the tab already full-refreshes. */
+		if (this.tab !== "myday") return;
 		if (this.weaveRefreshTimer != null) {
 			window.clearTimeout(this.weaveRefreshTimer);
 		}
@@ -262,6 +277,7 @@ export class TodoSidebarView extends ItemView {
 			closePanel: this.t("draftClosePanel"),
 			prevMonth: this.t("prevMonth"),
 			nextMonth: this.t("nextMonth"),
+			weekdayLabels: weekdayLabelsSunStart(),
 		};
 	}
 
@@ -316,12 +332,17 @@ export class TodoSidebarView extends ItemView {
 		due: string | null,
 		dueTime: string | null,
 	): Promise<void> {
+		this.activateSession();
 		const fileTasks = this.plugin.taskIndex.getByPath(draft.path);
 		let created: { line: number; path: string } | null = null;
 
+		this.plugin.markLocalWrite(draft.path);
 		if (draft.kind === "child") {
 			const parent = this.plugin.taskIndex.getById(draft.parentId);
-			if (!parent) return;
+			if (!parent) {
+				this.plugin.unmarkLocalWrite(draft.path);
+				return;
+			}
 			created = await insertSubtask(
 				this.app,
 				parent,
@@ -332,7 +353,10 @@ export class TodoSidebarView extends ItemView {
 			);
 		} else if (draft.kind === "sibling") {
 			const anchor = this.plugin.taskIndex.getById(draft.afterId);
-			if (!anchor) return;
+			if (!anchor) {
+				this.plugin.unmarkLocalWrite(draft.path);
+				return;
+			}
 			created = await insertSiblingTask(
 				this.app,
 				anchor,
@@ -357,19 +381,16 @@ export class TodoSidebarView extends ItemView {
 		if (this.rootEl) removeDraftRowsInPlace(this.rootEl);
 
 		if (!created) {
+			this.plugin.unmarkLocalWrite(draft.path);
 			this.refreshPreservingScroll();
 			return;
 		}
 		const file = this.app.vault.getAbstractFileByPath(created.path);
 		if (file instanceof TFile) {
-			await this.plugin.taskIndex.refreshFile(file, { emit: false });
+			const remaps = await this.plugin.taskIndex.refreshFile(file, { emit: false });
+			this.plugin.commitTaskIdRemaps(remaps);
 		}
 		this.refreshPreservingScroll();
-		/* Suppress the late vault→index emit from the write above. */
-		this.quietWrites += 1;
-		window.setTimeout(() => {
-			this.quietWrites = Math.max(0, this.quietWrites - 1);
-		}, 160);
 	}
 
 	/** Open child draft without rebuilding the whole list. */
@@ -387,35 +408,59 @@ export class TodoSidebarView extends ItemView {
 		this.unbindListKeys?.();
 		this.unbindListKeys = null;
 		if (!host) return;
+		this.activateSession();
 		this.unbindListKeys = bindTaskListKeys(host, {
 			getTaskById: (id) => this.plugin.taskIndex.getById(id),
 			onIndent: (task) => {
 				void (async () => {
+					this.activateSession();
+					this.plugin.markLocalWrite(task.path);
 					const ok = await indentTask(
 						this.app,
 						task,
 						this.plugin.taskIndex.getByPath(task.path),
 					);
-					if (!ok) return;
+					this.activateSession();
+					if (!ok) {
+						this.plugin.unmarkLocalWrite(task.path);
+						return;
+					}
 					const file = this.app.vault.getAbstractFileByPath(task.path);
-					if (file instanceof TFile) await this.plugin.taskIndex.refreshFile(file);
+					if (file instanceof TFile) {
+						const remaps = await this.plugin.taskIndex.refreshFile(file, {
+							emit: false,
+						});
+						this.plugin.commitTaskIdRemaps(remaps);
+					}
 					this.refresh();
 				})();
 			},
 			onOutdent: (task) => {
 				void (async () => {
+					this.activateSession();
+					this.plugin.markLocalWrite(task.path);
 					const ok = await outdentTask(
 						this.app,
 						task,
 						this.plugin.taskIndex.getByPath(task.path),
 					);
-					if (!ok) return;
+					this.activateSession();
+					if (!ok) {
+						this.plugin.unmarkLocalWrite(task.path);
+						return;
+					}
 					const file = this.app.vault.getAbstractFileByPath(task.path);
-					if (file instanceof TFile) await this.plugin.taskIndex.refreshFile(file);
+					if (file instanceof TFile) {
+						const remaps = await this.plugin.taskIndex.refreshFile(file, {
+							emit: false,
+						});
+						this.plugin.commitTaskIdRemaps(remaps);
+					}
 					this.refresh();
 				})();
 			},
 			onAddSibling: (task) => {
+				this.activateSession();
 				beginSiblingDraft(task);
 				this.refreshPreservingScroll();
 			},
@@ -470,9 +515,10 @@ export class TodoSidebarView extends ItemView {
 		this.searchBtnEl = el("button", {
 			cls: ["clickable-icon", "nav-action-button"],
 			parent: buttons,
-			attr: { type: "button", "aria-label": this.t("search"), title: this.t("search") },
+			attr: { type: "button", "aria-label": this.t("search") },
 		});
 		setIcon(this.searchBtnEl, "search");
+		applyObsidianTooltip(this.searchBtnEl, this.t("search"));
 		this.searchBtnEl.addEventListener("click", () => {
 			if (this.searchOpen) this.closeSearch();
 			else this.openSearch();
@@ -481,15 +527,18 @@ export class TodoSidebarView extends ItemView {
 		const toolsBtn = el("button", {
 			cls: ["clickable-icon", "nav-action-button"],
 			parent: buttons,
-			attr: { type: "button", "aria-label": this.t("more"), title: this.t("more") },
+			attr: { type: "button", "aria-label": this.t("more") },
 		});
 		setIcon(toolsBtn, "settings");
+		applyObsidianTooltip(toolsBtn, this.t("more"));
 		toolsBtn.addEventListener("click", (event) => this.showToolsMenu(event, toolsBtn));
 
 		this.searchPanelEl = el("div", { cls: "todo-search-panel", parent: root });
 		this.searchPanel = createTodoSearchPanel({
 			app: this.app,
 			placeholder: this.t("searchPlaceholder"),
+			clearLabel: this.t("searchClear"),
+			clearAriaLabel: this.t("searchClearAria"),
 			getTags: () => {
 				const tags = new Set<string>();
 				for (const task of this.plugin.taskIndex.getAll()) {
@@ -546,7 +595,6 @@ export class TodoSidebarView extends ItemView {
 			parent,
 			attr: {
 				type: "button",
-				title: label,
 				"aria-label": label,
 				"aria-pressed": "false",
 				"data-tab": tab,
@@ -557,6 +605,7 @@ export class TodoSidebarView extends ItemView {
 		} catch {
 			btn.textContent = label.slice(0, 1);
 		}
+		applyObsidianTooltip(btn, label);
 		btn.addEventListener("click", () => this.setTab(tab));
 		return btn;
 	}
@@ -584,9 +633,10 @@ export class TodoSidebarView extends ItemView {
 		const prev = el("button", {
 			cls: ["todo-cal-nav", "clickable-icon"],
 			parent: actions,
-			attr: { type: "button", "aria-label": this.t("prevMonth"), title: this.t("prevMonth") },
+			attr: { type: "button", "aria-label": this.t("prevMonth") },
 		});
 		setIcon(prev, "chevron-left");
+		applyObsidianTooltip(prev, this.t("prevMonth"));
 		prev.addEventListener("click", () => {
 			this.calendarMonth = new Date(
 				this.calendarMonth.getFullYear(),
@@ -599,9 +649,10 @@ export class TodoSidebarView extends ItemView {
 		const todayBtn = el("button", {
 			cls: ["todo-today-btn", "clickable-icon"],
 			parent: actions,
-			attr: { type: "button", title: this.t("today"), "aria-label": this.t("today") },
+			attr: { type: "button", "aria-label": this.t("today") },
 			text: this.t("today"),
 		});
+		applyObsidianTooltip(todayBtn, this.t("today"));
 		todayBtn.addEventListener("click", () => {
 			const today = toLocalDateKey();
 			this.selectedDay = today;
@@ -612,9 +663,10 @@ export class TodoSidebarView extends ItemView {
 		const next = el("button", {
 			cls: ["todo-cal-nav", "clickable-icon"],
 			parent: actions,
-			attr: { type: "button", "aria-label": this.t("nextMonth"), title: this.t("nextMonth") },
+			attr: { type: "button", "aria-label": this.t("nextMonth") },
 		});
 		setIcon(next, "chevron-right");
+		applyObsidianTooltip(next, this.t("nextMonth"));
 		next.addEventListener("click", () => {
 			this.calendarMonth = new Date(
 				this.calendarMonth.getFullYear(),
@@ -838,9 +890,12 @@ export class TodoSidebarView extends ItemView {
 	}
 
 	refresh(): void {
-		if (this.motionLock > 0 || this.quietWrites > 0) return;
-		this.plugin.myDay.ensureToday();
-		this.plugin.myDay.pruneMissing(new Set(this.plugin.taskIndex.getAll().map((t) => t.id)));
+		if (this.motionLock > 0) return;
+		this.activateSession();
+		const existingIds = new Set(this.plugin.taskIndex.getAll().map((t) => t.id));
+		if (this.plugin.myDay.pruneMissing(existingIds)) {
+			void this.plugin.savePluginData();
+		}
 		const safe = this.sanitizeTab(this.tab);
 		if (safe !== this.tab) {
 			this.setTab(safe);
@@ -886,12 +941,12 @@ export class TodoSidebarView extends ItemView {
 	 */
 	private toggleTaskComplete(task: ParsedTask, completed: boolean): void {
 		if (this.motionLock > 0) return;
+		this.activateSession();
 		void (async () => {
 			const settings = this.plugin.data.settings;
 			const host = this.rootEl;
 			const row = host ? findTaskRowById(host, task.id) : null;
 			this.motionLock += 1;
-			this.quietWrites += 1;
 			try {
 				if (row) {
 					await playTaskCheckMotion(row, task.id, completed, {
@@ -899,17 +954,26 @@ export class TodoSidebarView extends ItemView {
 						autoCollapseOnComplete: settings.autoCollapseOnParentComplete === true,
 					});
 				}
+				this.plugin.markLocalWrite(task.path);
 				const ok = await setTaskCompleted(this.app, task, completed, {
 					linkParentChild: settings.parentChildCheckLink,
 					fileTasks: this.plugin.taskIndex.getByPath(task.path),
 				});
-				if (!ok) return;
+				this.activateSession();
+				if (!ok) {
+					this.plugin.unmarkLocalWrite(task.path);
+					return;
+				}
 				if (completed) this.plugin.myDay.remove(task.id);
 				await this.plugin.savePluginData();
+				this.activateSession();
 
 				const file = this.app.vault.getAbstractFileByPath(task.path);
 				if (file instanceof TFile) {
-					await this.plugin.taskIndex.refreshFile(file, { emit: false });
+					const remaps = await this.plugin.taskIndex.refreshFile(file, {
+						emit: false,
+					});
+					this.plugin.commitTaskIdRemaps(remaps);
 				}
 
 				if (host) {
@@ -938,10 +1002,6 @@ export class TodoSidebarView extends ItemView {
 				}
 			} finally {
 				this.motionLock = Math.max(0, this.motionLock - 1);
-				/* Cover vault modify → index emit that arrives after our silent sync. */
-				window.setTimeout(() => {
-					this.quietWrites = Math.max(0, this.quietWrites - 1);
-				}, 160);
 			}
 		})();
 	}
@@ -970,31 +1030,36 @@ export class TodoSidebarView extends ItemView {
 			},
 			onSetDue: (task: ParsedTask, due: string | null, dueTime: string | null) => {
 				void (async () => {
-					this.quietWrites += 1;
-					try {
-						const ok = await setTaskDue(this.app, task, due, dueTime);
-						if (!ok) return;
-						const file = this.app.vault.getAbstractFileByPath(task.path);
-						if (file instanceof TFile) {
-							/* Same pattern as check: silent index sync, no list rebuild. */
-							await this.plugin.taskIndex.refreshFile(file, { emit: false });
-						}
-						/* Due changes rewrite task id fingerprint — keep the row keyed. */
-						const host = this.rootEl;
-						const updated = this.plugin.taskIndex
-							.getByPath(task.path)
-							.find((t) => t.line === task.line);
-						if (host && updated) {
-							const row = findTaskRowById(host, task.id);
-							row?.setAttribute("data-id", updated.id);
-							if (getSelectedTaskId() === task.id) {
-								setSelectedTaskId(updated.id);
-							}
-						}
-					} finally {
-						window.setTimeout(() => {
-							this.quietWrites = Math.max(0, this.quietWrites - 1);
-						}, 160);
+					this.activateSession();
+					this.plugin.markLocalWrite(task.path);
+					const ok = await setTaskDue(this.app, task, due, dueTime);
+					this.activateSession();
+					if (!ok) {
+						this.plugin.unmarkLocalWrite(task.path);
+						return;
+					}
+					const file = this.app.vault.getAbstractFileByPath(task.path);
+					let remaps = new Map<string, string>();
+					if (file instanceof TFile) {
+						/* Same pattern as check: silent index sync, no list rebuild. */
+						remaps = await this.plugin.taskIndex.refreshFile(file, {
+							emit: false,
+						});
+						this.activateSession();
+						/* Remap My Day / session before pruneMissing on refresh. */
+						this.plugin.commitTaskIdRemaps(remaps);
+					}
+					/* Due changes rewrite task id fingerprint — keep the row keyed. */
+					const host = this.rootEl;
+					const newId = remaps.get(task.id);
+					const updated = newId
+						? this.plugin.taskIndex.getById(newId)
+						: this.plugin.taskIndex
+								.getByPath(task.path)
+								.find((t) => t.line === task.line);
+					if (host && updated) {
+						const row = findTaskRowById(host, task.id);
+						row?.setAttribute("data-id", updated.id);
 					}
 					if (isDateTimePanelOpen()) {
 						this.duePanelDirty = true;
@@ -1004,6 +1069,7 @@ export class TodoSidebarView extends ItemView {
 				})();
 			},
 			onSelect: (task: ParsedTask) => {
+				this.activateSession();
 				setSelectedTaskId(task.id);
 				const host = this.listHost ?? this.dayListHost ?? this.rootEl;
 				if (!host) return;
@@ -1027,7 +1093,6 @@ export class TodoSidebarView extends ItemView {
 	}
 
 	private refreshMyDay(): void {
-		this.weaveMyDayDirty = false;
 		void this.refreshMyDayAsync();
 	}
 
@@ -1261,7 +1326,18 @@ export class TodoSidebarView extends ItemView {
 				attention: this.t("statsAttention"),
 				noTags: this.t("statsNoTags"),
 				noOverdue: this.t("statsNoOverdue"),
-				overdueDays: (days) => this.t("statsOverdueDays", { days }),
+				overdueDays: (days) =>
+					days === 1
+						? this.t("statsOverdueDay", { days })
+						: this.t("statsOverdueDays", { days }),
+				formatDue: (dueKey) => {
+					const date = parseLocalDateKey(dueKey);
+					return this.t("dateShort", {
+						month: date.getMonth() + 1,
+						day: date.getDate(),
+					});
+				},
+				attentionMore: (count) => this.t("statsAttentionMore", { count }),
 				openTask: (title) => this.t("openTask", { title }),
 			},
 		);
@@ -1285,6 +1361,7 @@ export class TodoSidebarView extends ItemView {
 			selected: this.selectedDay,
 			today,
 			density: this.plugin.data.settings.calendarDensity,
+			weekdayLabels: weekdayLabelsMonStart(),
 			getMarkers: (day) => getMarkersForDay(all, day, today),
 			onSelect: (day) => {
 				this.selectedDay = day;

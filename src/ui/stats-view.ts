@@ -1,5 +1,6 @@
 import type { ParsedTask } from "../types";
 import type { AttentionItem, StatusShare, TaskStatsSnapshot } from "../services/task-stats";
+import { applyObsidianTooltip } from "../utils/obsidian-tooltip";
 import { clearChildren, el, svgEl } from "./dom";
 import { renderTagChip } from "./tag-chip";
 
@@ -15,12 +16,35 @@ export interface StatsViewLabels {
 	noTags: string;
 	noOverdue: string;
 	overdueDays: (days: number) => string;
+	formatDue: (dueKey: string) => string;
+	attentionMore: (count: number) => string;
 	openTask: (title: string) => string;
 }
 
-function renderSection(parent: HTMLElement, title: string): HTMLElement {
+function bindActivate(target: HTMLElement, activate: () => void): void {
+	target.addEventListener("click", activate);
+	target.addEventListener("keydown", (event) => {
+		if (event.key !== "Enter" && event.key !== " ") return;
+		event.preventDefault();
+		activate();
+	});
+}
+
+function renderSection(
+	parent: HTMLElement,
+	title: string,
+	count?: number,
+): HTMLElement {
 	const section = el("section", { cls: "todo-stats-section", parent });
-	el("div", { cls: "todo-stats-section__title", text: title, parent: section });
+	const heading = el("div", { cls: "todo-stats-section__title", parent: section });
+	el("span", { cls: "todo-stats-section__label", text: title, parent: heading });
+	if (count != null && count > 0) {
+		el("span", {
+			cls: "todo-stats-section__count",
+			text: String(count),
+			parent: heading,
+		});
+	}
 	return section;
 }
 
@@ -28,8 +52,8 @@ function renderRing(parent: HTMLElement, item: StatusShare): void {
 	const cell = el("div", {
 		cls: ["todo-stats-ring", `todo-stats-ring--${item.id}`],
 		parent,
-		attr: { title: `${item.label} ${item.count}` },
 	});
+	applyObsidianTooltip(cell, `${item.label} ${item.count}`);
 	const svg = svgEl("svg", {
 		cls: "todo-stats-ring__svg",
 		attr: {
@@ -112,6 +136,7 @@ function renderTagRanks(
 function renderAttention(
 	parent: HTMLElement,
 	items: AttentionItem[],
+	attentionTotal: number,
 	handlers: StatsViewHandlers,
 	labels: StatsViewLabels,
 ): void {
@@ -131,20 +156,46 @@ function renderAttention(
 			parent: row,
 			attr: { "aria-hidden": "true" },
 		});
-		const main = el("button", {
+		const main = el("div", {
 			cls: "todo-task__main",
 			parent: row,
-			attr: { type: "button", "aria-label": labels.openTask(item.task.title) },
+			attr: {
+				role: "button",
+				tabindex: "0",
+				"aria-label": labels.openTask(item.task.title),
+			},
 		});
-		el("span", { cls: "todo-task__title", text: item.task.title, parent: main });
-		const meta = el("span", { cls: "todo-task__meta", parent: main });
-		const left = el("span", { cls: "todo-task__meta-left", parent: meta });
+		el("div", { cls: "todo-task__title", text: item.task.title, parent: main });
+		const meta = el("div", { cls: "todo-task__meta", parent: main });
+		const left = el("div", { cls: "todo-task__meta-left", parent: meta });
 		el("span", {
 			cls: ["todo-due", "is-overdue"],
 			text: labels.overdueDays(item.overdueDays),
 			parent: left,
 		});
-		main.addEventListener("click", () => handlers.onOpen(item.task));
+		if (item.task.due) {
+			el("span", {
+				cls: "todo-stats-attention__sep",
+				text: "·",
+				parent: left,
+				attr: { "aria-hidden": "true" },
+			});
+			el("span", {
+				cls: "todo-stats-attention__due",
+				text: labels.formatDue(item.task.due),
+				parent: left,
+			});
+		}
+		bindActivate(main, () => handlers.onOpen(item.task));
+	}
+
+	const remaining = attentionTotal - items.length;
+	if (remaining > 0) {
+		el("div", {
+			cls: "todo-stats-attention__more",
+			text: labels.attentionMore(remaining),
+			parent: parent,
+		});
 	}
 }
 
@@ -173,6 +224,16 @@ export function renderStatsView(
 	const tagSection = renderSection(scroll, labels.tags);
 	renderTagRanks(tagSection, stats.tags, labels.noTags);
 
-	const attentionSection = renderSection(scroll, labels.attention);
-	renderAttention(attentionSection, stats.attention, handlers, labels);
+	const attentionSection = renderSection(
+		scroll,
+		labels.attention,
+		stats.attentionTotal,
+	);
+	renderAttention(
+		attentionSection,
+		stats.attention,
+		stats.attentionTotal,
+		handlers,
+		labels,
+	);
 }

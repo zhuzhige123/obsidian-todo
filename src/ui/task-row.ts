@@ -8,6 +8,7 @@ import {
 	renderDueControl,
 	type DateTimePickerLabels,
 } from "./date-time-picker";
+import { applyObsidianTooltip } from "../utils/obsidian-tooltip";
 import { el } from "./dom";
 import { renderTagChip } from "./tag-chip";
 
@@ -259,9 +260,10 @@ export function renderTaskRow(
 		const bug = el("span", {
 			cls: "todo-task__bug",
 			parent: titleRow,
-			attr: { title: labels.bugIssue, "aria-label": labels.bugIssue },
+			attr: { "aria-label": labels.bugIssue },
 		});
 		safeSetIcon(bug, "alert-triangle");
+		applyObsidianTooltip(bug, labels.bugIssue);
 	}
 
 	const tagRow = el("span", { cls: "todo-task__tags", parent: row });
@@ -310,9 +312,9 @@ export function renderTaskRow(
 		const ico = el("span", {
 			cls: ["todo-chip", "todo-meta-ico"],
 			parent: chips,
-			attr: { title: labels.recurring },
 		});
 		safeSetIcon(ico, "refresh-cw");
+		applyObsidianTooltip(ico, labels.recurring);
 	}
 
 	if (task.images.length > 0) {
@@ -321,11 +323,11 @@ export function renderTaskRow(
 			parent: chips,
 			attr: {
 				type: "button",
-				title: labels.hasAttachment,
 				"aria-label": labels.hasAttachment,
 			},
 		});
 		safeSetIcon(imgBtn, "image");
+		applyObsidianTooltip(imgBtn, labels.hasAttachment);
 		imgBtn.addEventListener("click", (event) => {
 			event.preventDefault();
 			event.stopPropagation();
@@ -340,12 +342,12 @@ export function renderTaskRow(
 	}
 
 	if (!hideSource) {
-		el("span", {
+		const source = el("span", {
 			cls: ["todo-chip", "todo-task__source"],
 			text: shortNoteLabel(task.path),
 			parent: chips,
-			attr: { title: task.path },
 		});
+		applyObsidianTooltip(source, task.path);
 	}
 
 	main.addEventListener("click", (event) => {
@@ -386,13 +388,13 @@ export function renderTaskRow(
 			parent: row,
 			attr: {
 				type: "button",
-				title: disabledTitle,
 				"aria-label": disabledTitle,
 				"aria-disabled": disabled ? "true" : "false",
 			},
 		});
 		if (disabled) add.setAttribute("disabled", "true");
 		safeSetIcon(add, "plus");
+		applyObsidianTooltip(add, disabledTitle);
 		add.addEventListener("click", (event) => {
 			event.preventDefault();
 			event.stopPropagation();
@@ -408,11 +410,11 @@ export function renderTaskRow(
 			parent: row,
 			attr: {
 				type: "button",
-				title: labels.removeFromMyDay,
 				"aria-label": labels.removeFromMyDay,
 			},
 		});
 		safeSetIcon(remove, "x");
+		applyObsidianTooltip(remove, labels.removeFromMyDay);
 		remove.addEventListener("click", (event) => {
 			event.preventDefault();
 			event.stopPropagation();
@@ -434,11 +436,11 @@ function appendAddToMyDayButton(
 		parent: row,
 		attr: {
 			type: "button",
-			title: labels.addToMyDay,
 			"aria-label": labels.addToMyDay,
 		},
 	});
 	safeSetIcon(add, "plus");
+	applyObsidianTooltip(add, labels.addToMyDay);
 	add.addEventListener("click", (event) => {
 		event.preventDefault();
 		event.stopPropagation();

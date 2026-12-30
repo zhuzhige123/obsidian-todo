@@ -1,5 +1,6 @@
 import { setIcon } from "obsidian";
 import { TASK_BRANCH_PAD_PX, TASK_ROW_PAD_LEFT_PX } from "../constants";
+import { applyObsidianTooltip } from "../utils/obsidian-tooltip";
 import { el } from "./dom";
 import type { DateTimePickerLabels } from "./date-time-picker";
 import {
@@ -70,12 +71,12 @@ export function renderTaskDraftRow(options: TaskDraftRowOptions): HTMLElement {
 		parent: row,
 		attr: {
 			type: "button",
-			title: labels.confirmCreate,
 			"aria-label": labels.confirmCreate,
 			disabled: "true",
 		},
 	});
 	safeSetIcon(confirmBtn, "plus");
+	applyObsidianTooltip(confirmBtn, labels.confirmCreate);
 
 	/* Keep twist column so the input lines up with sibling titles. */
 	el("span", {

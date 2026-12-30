@@ -1,12 +1,13 @@
 import type { App } from "obsidian";
 import { MarkdownView, Notice } from "obsidian";
 import type { ParsedTask } from "../types";
+import { rt } from "../i18n/runtime-t";
 
 /** Open note and select the task line (source / live preview). */
 export async function openTaskAtLine(app: App, task: ParsedTask): Promise<void> {
 	const file = app.vault.getAbstractFileByPath(task.path);
 	if (!file || !("extension" in file)) {
-		new Notice("找不到任务所在笔记");
+		new Notice(rt("noticeTaskNoteMissing"));
 		return;
 	}
 

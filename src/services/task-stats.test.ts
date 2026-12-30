@@ -55,6 +55,21 @@ describe("computeTaskStats", () => {
 		assert.equal(stats.attention[0]?.task.title, "late");
 		assert.equal(stats.attention[0]?.overdueDays, 2);
 		assert.equal(stats.attention[1]?.overdueDays, 1);
+		assert.equal(stats.attentionTotal, 2);
+		assert.equal(stats.status[0]?.label, "");
+	});
+
+	it("truncates attention but keeps the full overdue total", () => {
+		const today = "2026-11-26";
+		const tasks = Array.from({ length: 10 }, (_, i) =>
+			task({
+				title: `late-${i}`,
+				due: `2026-11-${String(16 + (i % 10)).padStart(2, "0")}`,
+			}),
+		);
+		const stats = computeTaskStats(tasks, today, { attentionLimit: 8 });
+		assert.equal(stats.attentionTotal, 10);
+		assert.equal(stats.attention.length, 8);
 	});
 
 	it("returns empty-safe zeros when there are no tasks", () => {
@@ -66,5 +81,6 @@ describe("computeTaskStats", () => {
 		);
 		assert.equal(stats.tags.length, 0);
 		assert.equal(stats.attention.length, 0);
+		assert.equal(stats.attentionTotal, 0);
 	});
 });

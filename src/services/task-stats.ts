@@ -26,6 +26,8 @@ export interface TaskStatsSnapshot {
 	total: number;
 	tags: TagRankItem[];
 	attention: AttentionItem[];
+	/** Full overdue count before `attentionLimit` truncation. */
+	attentionTotal: number;
 }
 
 function roundPercent(part: number, total: number): number {
@@ -36,6 +38,7 @@ function roundPercent(part: number, total: number): number {
 /**
  * Aggregate sidebar statistics from an in-memory task list.
  * Callers should pass already-filtered tasks (search scope).
+ * Status `label` is left empty — the view layer fills locale strings.
  */
 export function computeTaskStats(
 	tasks: ParsedTask[],
@@ -73,19 +76,19 @@ export function computeTaskStats(
 	const status: StatusShare[] = [
 		{
 			id: "completed",
-			label: "已完成",
+			label: "",
 			count: completed,
 			percent: roundPercent(completed, total),
 		},
 		{
 			id: "inProgress",
-			label: "进行中",
+			label: "",
 			count: inProgress,
 			percent: roundPercent(inProgress, total),
 		},
 		{
 			id: "overdue",
-			label: "逾期",
+			label: "",
 			count: overdue,
 			percent: roundPercent(overdue, total),
 		},
@@ -106,11 +109,14 @@ export function computeTaskStats(
 		return (a.task.due ?? "").localeCompare(b.task.due ?? "");
 	});
 
+	const attentionTotal = attention.length;
+
 	return {
 		today,
 		status,
 		total,
 		tags,
 		attention: attention.slice(0, attentionLimit),
+		attentionTotal,
 	};
 }

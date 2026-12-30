@@ -4,12 +4,9 @@ import {
 	WEAVE_AUTHOR_BILIBILI_URL,
 	WEAVE_AUTHOR_GITHUB_URL,
 	WEAVE_AUTHOR_XIAOHONGSHU_URL,
-	WEAVE_DISCORD_CHANNEL_URL,
-	WEAVE_OTHER_GROUPS_DOCS_URL,
 	WEAVE_QQ_PUBLIC_GROUP_URL,
 	WEAVE_QQ_SERIES_MEMBER_GROUP_URL,
 	WEAVE_TODO_FEEDBACK_MAILTO,
-	WEAVE_WEBSITE_PRICING_URL,
 	WEAVE_WEBSITE_URL,
 } from "../config/weave-links";
 import {
@@ -25,6 +22,8 @@ type Translate = (
 	key: Parameters<TodoPlugin["t"]>[0],
 	vars?: Record<string, string | number>,
 ) => string;
+
+type BadgeTone = "purple" | "cyan" | "orange";
 
 function openHttp(plugin: TodoPlugin, url: string): void {
 	void openObsidianWebUrl(plugin.app, url);
@@ -99,24 +98,68 @@ function appendPlatformRow(
 	bindRowActivate(row, () => options.onClick());
 }
 
-function appendPluginRow(
+function appendPluginTable(
 	host: HTMLElement,
-	options: {
+	t: Translate,
+	plugin: TodoPlugin,
+	rows: Array<{
 		title: string;
 		description: string;
-		onClick: () => void;
-	},
+		badge?: string;
+		badgeTone?: BadgeTone;
+	}>,
 ): void {
-	const row = host.createDiv({
-		cls: "todo-about-plugin-row",
-		attr: { role: "button", tabindex: "0" },
+	const table = host.createDiv({
+		cls: "todo-about-plugin-table",
+		attr: { "aria-label": t("aboutOtherPluginsTitle") },
 	});
-	row.createDiv({ cls: "todo-about-plugin-title", text: options.title });
-	row.createDiv({
-		cls: "todo-about-plugin-desc",
-		text: options.description,
+	const head = table.createDiv({
+		cls: "todo-about-plugin-table-head",
+		attr: { "aria-hidden": "true" },
 	});
-	bindRowActivate(row, () => options.onClick());
+	head.createDiv({
+		cls: "todo-about-plugin-table-cell is-head",
+		text: t("aboutColumnPlugin"),
+	});
+	head.createDiv({
+		cls: "todo-about-plugin-table-cell is-head",
+		text: t("aboutColumnDescription"),
+	});
+	head.createDiv({
+		cls: "todo-about-plugin-table-cell is-head is-tag",
+		text: t("aboutColumnTag"),
+	});
+
+	for (const item of rows) {
+		const row = table.createDiv({
+			cls: "todo-about-plugin-table-row",
+			attr: { role: "button", tabindex: "0" },
+		});
+		row.createDiv({
+			cls: "todo-about-plugin-table-cell is-name",
+			text: item.title,
+		});
+		row.createDiv({
+			cls: "todo-about-plugin-table-cell is-desc",
+			text: item.description,
+		});
+		const tagCell = row.createDiv({
+			cls: "todo-about-plugin-table-cell is-tag",
+		});
+		if (item.badge && item.badgeTone) {
+			tagCell.createSpan({
+				cls: `todo-about-plugin-badge is-${item.badgeTone}`,
+				text: item.badge,
+			});
+		} else {
+			tagCell.createSpan({
+				cls: "todo-about-plugin-tag-empty",
+				text: "—",
+				attr: { "aria-hidden": "true" },
+			});
+		}
+		bindRowActivate(row, () => openHttp(plugin, WEAVE_WEBSITE_URL));
+	}
 }
 
 function showCommunityMenu(
@@ -131,12 +174,6 @@ function showCommunityMenu(
 		});
 	});
 	menu.addItem((item) => {
-		item.setTitle(t("aboutCommunityMenuPricing")).onClick(() => {
-			openHttp(plugin, WEAVE_WEBSITE_PRICING_URL);
-		});
-	});
-	menu.addSeparator();
-	menu.addItem((item) => {
 		item.setTitle(t("aboutCommunityMenuQqPublic")).onClick(() => {
 			openHttp(plugin, WEAVE_QQ_PUBLIC_GROUP_URL);
 		});
@@ -144,16 +181,6 @@ function showCommunityMenu(
 	menu.addItem((item) => {
 		item.setTitle(t("aboutCommunityMenuQqMember")).onClick(() => {
 			openHttp(plugin, WEAVE_QQ_SERIES_MEMBER_GROUP_URL);
-		});
-	});
-	menu.addItem((item) => {
-		item.setTitle(t("aboutCommunityMenuDiscord")).onClick(() => {
-			openHttp(plugin, WEAVE_DISCORD_CHANNEL_URL);
-		});
-	});
-	menu.addItem((item) => {
-		item.setTitle(t("aboutCommunityMenuOtherGroups")).onClick(() => {
-			openHttp(plugin, WEAVE_OTHER_GROUPS_DOCS_URL);
 		});
 	});
 	if (event instanceof MouseEvent) {
@@ -167,10 +194,11 @@ function showCommunityMenu(
 	}
 }
 
-/** About tab — scheme C: series strip + personal platforms + flat plugin list. */
+/** About tab — contact strip + platforms + series plugin table. */
 export function renderAboutSettings(root: HTMLElement, plugin: TodoPlugin): void {
 	const t: Translate = (key, vars) => plugin.t(key, vars);
 	const manifest = plugin.manifest;
+	const largeBadge = t("aboutPluginBadgeLarge");
 
 	const aboutPanel = createSettingsPanel(root, {
 		title: t("aboutPanelTitle"),
@@ -228,24 +256,28 @@ export function renderAboutSettings(root: HTMLElement, plugin: TodoPlugin): void
 		title: t("aboutOtherPluginsTitle"),
 		accent: "green",
 	});
-	const pluginList = pluginsPanel.host.createDiv({ cls: "todo-about-plugin-list" });
-	const otherPlugins: Array<{
-		titleKey: Parameters<TodoPlugin["t"]>[0];
-		descKey: Parameters<TodoPlugin["t"]>[0];
-	}> = [
-		{ titleKey: "aboutPluginReader", descKey: "aboutPluginReaderDesc" },
-		{ titleKey: "aboutPluginReview", descKey: "aboutPluginReviewDesc" },
-		{ titleKey: "aboutPluginExam", descKey: "aboutPluginExamDesc" },
+	appendPluginTable(pluginsPanel.host, t, plugin, [
 		{
-			titleKey: "aboutPluginIncremental",
-			descKey: "aboutPluginIncrementalDesc",
+			title: t("aboutPluginReader"),
+			description: t("aboutPluginReaderDesc"),
+			badge: largeBadge,
+			badgeTone: "orange",
 		},
-	];
-	for (const item of otherPlugins) {
-		appendPluginRow(pluginList, {
-			title: t(item.titleKey),
-			description: t(item.descKey),
-			onClick: () => openHttp(plugin, WEAVE_WEBSITE_URL),
-		});
-	}
+		{
+			title: t("aboutPluginReview"),
+			description: t("aboutPluginReviewDesc"),
+			badge: largeBadge,
+			badgeTone: "purple",
+		},
+		{
+			title: t("aboutPluginExam"),
+			description: t("aboutPluginExamDesc"),
+		},
+		{
+			title: t("aboutPluginIncremental"),
+			description: t("aboutPluginIncrementalDesc"),
+			badge: largeBadge,
+			badgeTone: "cyan",
+		},
+	]);
 }

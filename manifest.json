@@ -1,7 +1,7 @@
 {
 	"id": "todo",
 	"name": "Weave Todo",
-	"version": "1.2.5",
+	"version": "1.2.6",
 	"minAppVersion": "1.8.7",
 	"description": "Weave series sidebar task manager with My Day, smart suggestions, and a calendar day workspace. Compatible with Tasks plugin syntax.",
 	"author": "Rabbit (zhuzhige)",

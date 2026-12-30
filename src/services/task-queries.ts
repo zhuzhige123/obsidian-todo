@@ -65,15 +65,6 @@ export function getMarkersForDay(tasks: ParsedTask[], day: string, today: string
 	return order.filter((m) => markers.has(m));
 }
 
-export function filterTasksByQuery(tasks: ParsedTask[], query: string): ParsedTask[] {
-	const q = query.trim().toLowerCase();
-	if (!q) return tasks;
-	return tasks.filter((t) => {
-		const hay = `${t.title} ${t.path} ${t.tags.join(" ")} ${t.due ?? ""} ${t.scheduled ?? ""}`.toLowerCase();
-		return hay.includes(q);
-	});
-}
-
 export function groupTasksByPath(tasks: ParsedTask[]): Map<string, ParsedTask[]> {
 	const map = new Map<string, ParsedTask[]>();
 	for (const task of tasks) {

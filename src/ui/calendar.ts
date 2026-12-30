@@ -1,10 +1,7 @@
 import type { CalendarDensity } from "../types";
 import type { DayMarker } from "../services/task-queries";
-import { parseLocalDateKey, toLocalDateKey } from "../utils/dates";
+import { parseLocalDateKey, toLocalDateKey, weekdayLabelsMonStart } from "../utils/dates";
 import { el, clearChildren } from "./dom";
-
-/** 周一起始短标签（对齐 Weave 重要日程） */
-const WEEKDAYS_MON_START = ["一", "二", "三", "四", "五", "六", "日"] as const;
 
 export interface CalendarRenderOptions {
 	month: Date;
@@ -82,7 +79,7 @@ export function renderCalendar(host: HTMLElement, options: CalendarRenderOptions
 	const weekdayLabels =
 		options.weekdayLabels && options.weekdayLabels.length === 7
 			? options.weekdayLabels
-			: WEEKDAYS_MON_START;
+			: weekdayLabelsMonStart();
 
 	const cells =
 		options.density === "two"

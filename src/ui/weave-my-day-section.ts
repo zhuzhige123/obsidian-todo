@@ -3,6 +3,7 @@
  */
 import { setIcon } from "obsidian";
 import type { WeaveMyDayDeckNode } from "../integrations/weave-my-day";
+import { applyObsidianTooltip } from "../utils/obsidian-tooltip";
 import { el } from "./dom";
 
 export type WeaveMyDaySectionLabels = {
@@ -88,10 +89,10 @@ export function renderWeaveMyDaySection(
 			attr: {
 				type: "button",
 				"aria-label": labels.deckMenu,
-				title: labels.deckMenu,
 			},
 		});
 		setIcon(menuBtn, "more-horizontal");
+		applyObsidianTooltip(menuBtn, labels.deckMenu);
 		menuBtn.addEventListener("click", (event) => {
 			event.preventDefault();
 			event.stopPropagation();

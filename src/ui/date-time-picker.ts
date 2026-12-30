@@ -6,7 +6,9 @@ import {
 	normalizeTimeInput,
 	parseLocalDateKey,
 	toLocalDateKey,
+	weekdayLabelsSunStart,
 } from "../utils/dates";
+import { applyObsidianTooltip } from "../utils/obsidian-tooltip";
 import { el, clearChildren } from "./dom";
 
 export interface DueSelection {
@@ -20,6 +22,8 @@ export interface DateTimePickerLabels {
 	closePanel: string;
 	prevMonth: string;
 	nextMonth: string;
+	/** Optional Sunday-start weekday shorts; falls back to locale runtime labels. */
+	weekdayLabels?: readonly string[];
 }
 
 export interface DueControlOptions {
@@ -37,13 +41,13 @@ interface Cell {
 	outside: boolean;
 }
 
-const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 const PANEL_WIDTH_PX = 300;
 const PLACEHOLDER_HOUR = 12;
 const PLACEHOLDER_MINUTE = 0;
 
 let activeCloser: (() => void) | null = null;
-let panelCloseListener: (() => void) | null = null;
+/** Per-view close hooks — multi-leaf safe (no single overwrite). */
+const panelCloseListeners = new Set<() => void>();
 
 function safeSetIcon(node: HTMLElement, name: string): void {
 	try {
@@ -69,9 +73,15 @@ export function isDateTimePanelOpen(): boolean {
 	return activeCloser != null;
 }
 
-/** Fired once after the active panel fully closes (Esc / outside / toggle). */
-export function setDateTimePanelCloseListener(listener: (() => void) | null): void {
-	panelCloseListener = listener;
+/**
+ * Register a close hook for this view. Returns an unregister function.
+ * All registered listeners fire when the active panel closes.
+ */
+export function addDateTimePanelCloseListener(listener: () => void): () => void {
+	panelCloseListeners.add(listener);
+	return () => {
+		panelCloseListeners.delete(listener);
+	};
 }
 
 export function closeActiveDateTimePanel(): void {
@@ -166,7 +176,11 @@ function openDateTimePanel(
 
 	const monthBar = el("div", { cls: "todo-dt-panel__month", parent: panel });
 	const weekdays = el("div", { cls: "todo-dt-panel__weekdays", parent: panel });
-	for (const w of WEEKDAYS) {
+	const weekdayLabels =
+		labels.weekdayLabels && labels.weekdayLabels.length === 7
+			? labels.weekdayLabels
+			: weekdayLabelsSunStart();
+	for (const w of weekdayLabels) {
 		el("div", { cls: "todo-dt-panel__weekday", text: w, parent: weekdays });
 	}
 	const grid = el("div", { cls: "todo-dt-panel__grid", parent: panel });
@@ -198,7 +212,7 @@ function openDateTimePanel(
 		window.removeEventListener("resize", onReposition);
 		window.removeEventListener("scroll", onReposition, true);
 		panel.remove();
-		panelCloseListener?.();
+		for (const listener of panelCloseListeners) listener();
 	};
 	activeCloser = close;
 
@@ -307,10 +321,10 @@ function openDateTimePanel(
 			attr: {
 				type: "button",
 				"aria-label": labels.prevMonth,
-				title: labels.prevMonth,
 			},
 		});
 		safeSetIcon(prev, "chevron-left");
+		applyObsidianTooltip(prev, labels.prevMonth);
 		prev.addEventListener("click", (event) => {
 			event.preventDefault();
 			event.stopPropagation();
@@ -332,10 +346,10 @@ function openDateTimePanel(
 			attr: {
 				type: "button",
 				"aria-label": labels.nextMonth,
-				title: labels.nextMonth,
 			},
 		});
 		safeSetIcon(next, "chevron-right");
+		applyObsidianTooltip(next, labels.nextMonth);
 		next.addEventListener("click", (event) => {
 			event.preventDefault();
 			event.stopPropagation();
@@ -575,11 +589,11 @@ function openDateTimePanel(
 			parent: footer,
 			attr: {
 				type: "button",
-				title: labels.closePanel,
 				"aria-label": labels.closePanel,
 			},
 		});
 		safeSetIcon(closeBtn, "x");
+		applyObsidianTooltip(closeBtn, labels.closePanel);
 		closeBtn.addEventListener("click", (event) => {
 			event.preventDefault();
 			event.stopPropagation();
@@ -618,13 +632,13 @@ export function renderDueControl(options: DueControlOptions): HTMLElement {
 		parent: root,
 		attr: {
 			type: "button",
-			title: labels.setDue,
 			"aria-label": labels.setDue,
 			"aria-haspopup": "dialog",
 		},
 	});
 	const icon = el("span", { cls: "todo-due-ctl__icon", parent: trigger });
 	safeSetIcon(icon, "calendar");
+	applyObsidianTooltip(trigger, labels.setDue);
 
 	const capsule = el("span", {
 		cls: "todo-due-ctl__capsule",
@@ -637,12 +651,12 @@ export function renderDueControl(options: DueControlOptions): HTMLElement {
 		parent: root,
 		attr: {
 			type: "button",
-			title: labels.clearDueAria,
 			"aria-label": labels.clearDueAria,
 			hidden: "true",
 		},
 	});
 	safeSetIcon(clearBtn, "x");
+	applyObsidianTooltip(clearBtn, labels.clearDueAria);
 
 	const sync = (): void => {
 		const hasDue = !!value.due;

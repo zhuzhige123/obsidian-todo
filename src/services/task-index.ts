@@ -2,6 +2,7 @@ import type { App, TAbstractFile } from "obsidian";
 import { TFile } from "obsidian";
 import type { ParsedTask } from "../types";
 import { parseTasksInMarkdown } from "./task-parser";
+import { buildIdRemap } from "./task-id-remap";
 import { yieldToMainThread } from "../utils/yield-main";
 
 const BATCH_SIZE = 24;
@@ -14,7 +15,6 @@ export class TaskIndex {
 	private readonly tasksByPath = new Map<string, ParsedTask[]>();
 	private readonly listeners = new Set<TaskIndexListener>();
 	private excludeFolders: string[] = [];
-	private scanning = false;
 	private scanToken = 0;
 
 	constructor(app: App) {
@@ -34,6 +34,11 @@ export class TaskIndex {
 		for (const listener of this.listeners) listener();
 	}
 
+	/** Call after applying id remaps so listeners prune against fresh bindings. */
+	notifyChange(): void {
+		this.emit();
+	}
+
 	getAll(): ParsedTask[] {
 		return [...this.tasksById.values()];
 	}
@@ -51,10 +56,6 @@ export class TaskIndex {
 		return new Map(this.tasksById);
 	}
 
-	getOpenTasks(): ParsedTask[] {
-		return this.getAll().filter((t) => !t.completed);
-	}
-
 	private isExcluded(path: string): boolean {
 		const normalized = path.replace(/\\/g, "/");
 		return this.excludeFolders.some(
@@ -64,7 +65,6 @@ export class TaskIndex {
 
 	async rebuild(): Promise<void> {
 		const token = ++this.scanToken;
-		this.scanning = true;
 		const nextById = new Map<string, ParsedTask>();
 		const nextByPath = new Map<string, ParsedTask[]>();
 
@@ -91,7 +91,6 @@ export class TaskIndex {
 		this.tasksByPath.clear();
 		for (const [id, task] of nextById) this.tasksById.set(id, task);
 		for (const [path, list] of nextByPath) this.tasksByPath.set(path, list);
-		this.scanning = false;
 		this.emit();
 	}
 
@@ -99,25 +98,29 @@ export class TaskIndex {
 	 * Re-parse one file into the index.
 	 * Pass `{ emit: false }` after a local UI write so the sidebar can patch
 	 * rows in place without a full re-render (avoids scroll jump).
+	 * Returns old→new id remaps for fingerprint drift.
 	 */
-	async refreshFile(file: TFile, options?: { emit?: boolean }): Promise<void> {
-		if (file.extension !== "md") return;
+	async refreshFile(file: TFile, options?: { emit?: boolean }): Promise<Map<string, string>> {
+		if (file.extension !== "md") return new Map();
 		const shouldEmit = options?.emit !== false;
 		if (this.isExcluded(file.path)) {
 			this.removePath(file.path, shouldEmit);
-			return;
+			return new Map();
 		}
+		const previous = this.tasksByPath.get(file.path) ?? [];
 		try {
 			const content = await this.app.vault.cachedRead(file);
 			const tasks = parseTasksInMarkdown(file.path, content);
+			const remaps = buildIdRemap(previous, tasks);
 			this.removePath(file.path, false);
 			if (tasks.length) {
 				this.tasksByPath.set(file.path, tasks);
 				for (const task of tasks) this.tasksById.set(task.id, task);
 			}
 			if (shouldEmit) this.emit();
+			return remaps;
 		} catch {
-			// ignore
+			return new Map();
 		}
 	}
 
@@ -129,21 +132,32 @@ export class TaskIndex {
 		if (emitChange) this.emit();
 	}
 
-	handleRename(file: TAbstractFile, oldPath: string): void {
+	/**
+	 * Rename: rebuild from old-path snapshot → new-path parse.
+	 * Does not emit — caller must apply remaps then `notifyChange()`.
+	 */
+	async handleRename(file: TAbstractFile, oldPath: string): Promise<Map<string, string>> {
 		if (!(file instanceof TFile) || file.extension !== "md") {
 			this.removePath(oldPath);
-			return;
+			return new Map();
 		}
-		const existing = this.tasksByPath.get(oldPath);
-		if (!existing) {
-			void this.refreshFile(file);
-			return;
-		}
+		const previous = this.tasksByPath.get(oldPath) ?? [];
 		this.removePath(oldPath, false);
-		void this.refreshFile(file);
+		if (this.isExcluded(file.path)) {
+			return new Map();
+		}
+		try {
+			const content = await this.app.vault.cachedRead(file);
+			const tasks = parseTasksInMarkdown(file.path, content);
+			const remaps = buildIdRemap(previous, tasks);
+			if (tasks.length) {
+				this.tasksByPath.set(file.path, tasks);
+				for (const task of tasks) this.tasksById.set(task.id, task);
+			}
+			return remaps;
+		} catch {
+			return new Map();
+		}
 	}
 
-	isScanning(): boolean {
-		return this.scanning;
-	}
 }
