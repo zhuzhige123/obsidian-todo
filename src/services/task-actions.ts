@@ -6,8 +6,9 @@ import type { MessageKey } from "../i18n";
 import { rt } from "../i18n/runtime-t";
 import type { TaskPriority } from "../types";
 import {
-	applyDueToTaskLine,
+	applyDueAndRecurrenceToTaskLine,
 	applyPriorityToTaskLine,
+	buildNextOccurrenceLine,
 	buildTaskMarkdownLine,
 	childIndentPrefix,
 	lineIndentPrefix,
@@ -17,7 +18,25 @@ import {
 import { collectDescendantIds } from "./task-tree";
 import { toLocalDateKey } from "../utils/dates";
 
+export type SetTaskCompletedResult = {
+	ok: boolean;
+	/** True when at least one next 🔁 occurrence was inserted. */
+	spawnedNext: boolean;
+	/** New occurrence lines keyed by the completed source task id (My Day pins). */
+	spawnedInserts: Array<{ sourceId: string; line: number }>;
+};
+
 export type TaskWriteResult = { line: number; path: string };
+
+type CompletionLinkOptions = {
+	linkParentChild?: boolean;
+	fileTasks?: ParsedTask[];
+};
+
+type CompletionWritePlan = {
+	intended: Map<number, boolean>;
+	spawnPlan: Array<{ source: ParsedTask; nextLine: string }>;
+};
 
 function notice(key: MessageKey): void {
 	new Notice(rt(key));
@@ -32,6 +51,80 @@ function applyCompletedMarkers(line: string, completed: boolean): string {
 		next = next.replace(/\s*✅\s*\d{4}-\d{2}-\d{2}/, "");
 	}
 	return next;
+}
+
+/**
+ * Plan checkbox rollup + 🔁 next-occurrence inserts.
+ * Returns null when completing would break a recurrence chain (notice already shown).
+ */
+function buildCompletionWritePlan(
+	task: ParsedTask,
+	completed: boolean,
+	options?: CompletionLinkOptions,
+): CompletionWritePlan | null {
+	const link = options?.linkParentChild === true;
+	const fileTasks = options?.fileTasks ?? [];
+	const byId = new Map(fileTasks.map((t) => [t.id, t]));
+	const byLine = new Map(fileTasks.map((t) => [t.line, t]));
+
+	const intended = new Map<number, boolean>();
+	const mark = (t: ParsedTask, value: boolean): void => {
+		intended.set(t.line, value);
+	};
+
+	mark(task, completed);
+	if (link && fileTasks.length) {
+		for (const id of collectDescendantIds(task, byId)) {
+			const child = byId.get(id);
+			if (child) mark(child, completed);
+		}
+
+		const isComplete = (t: ParsedTask): boolean =>
+			intended.has(t.line) ? Boolean(intended.get(t.line)) : t.completed;
+
+		let parentId = task.parentId;
+		while (parentId) {
+			const parent = byId.get(parentId);
+			if (!parent) break;
+			const kids = parent.childIds
+				.map((id) => byId.get(id))
+				.filter((c): c is ParsedTask => !!c);
+			if (kids.length && kids.every(isComplete)) mark(parent, true);
+			else mark(parent, false);
+			parentId = parent.parentId;
+		}
+	}
+
+	const spawnPlan: Array<{ source: ParsedTask; nextLine: string }> = [];
+	if (completed) {
+		for (const [line, value] of intended) {
+			if (!value) continue;
+			const source = byLine.get(line);
+			if (!source || source.completed) continue;
+			if (source.recurrenceRule == null || source.recurrenceRule === "") continue;
+			const nextLine = buildNextOccurrenceLine(source);
+			if (!nextLine) {
+				notice("noticeRecurrenceAdvanceFailed");
+				return null;
+			}
+			spawnPlan.push({ source, nextLine });
+		}
+	}
+
+	return { intended, spawnPlan };
+}
+
+/**
+ * Preflight before optimistic UI: completing must not abort mid-write on 🔁.
+ * Shows the same notice as the write path when advance fails.
+ */
+export function canCompleteWithRecurrenceSpawns(
+	task: ParsedTask,
+	completed: boolean,
+	options?: CompletionLinkOptions,
+): boolean {
+	if (!completed) return true;
+	return buildCompletionWritePlan(task, completed, options) !== null;
 }
 
 async function writeInsert(
@@ -65,65 +158,68 @@ export async function setTaskCompleted(
 	app: App,
 	task: ParsedTask,
 	completed: boolean,
-	options?: {
-		linkParentChild?: boolean;
-		fileTasks?: ParsedTask[];
-	},
-): Promise<boolean> {
+	options?: CompletionLinkOptions,
+): Promise<SetTaskCompletedResult> {
+	const fail = (): SetTaskCompletedResult => ({
+		ok: false,
+		spawnedNext: false,
+		spawnedInserts: [],
+	});
+
 	const abstract = app.vault.getAbstractFileByPath(task.path);
 	if (!(abstract instanceof TFile)) {
 		notice("noticeFileMissing");
-		return false;
+		return fail();
 	}
 
-	const link = options?.linkParentChild === true;
-	const fileTasks = options?.fileTasks ?? [];
-	const byId = new Map(fileTasks.map((t) => [t.id, t]));
+	/*
+	 * Plan 🔁 spawns before writing. Include rollup-completed ancestors, not
+	 * only the clicked row. Abort if any newly-completed recurring task cannot
+	 * advance (sidebar bypasses the Tasks editor hook).
+	 */
+	const plan = buildCompletionWritePlan(task, completed, options);
+	if (!plan) return fail();
+	const { intended, spawnPlan } = plan;
+
+	let spawnedNext = false;
+	const spawnedInserts: Array<{ sourceId: string; line: number }> = [];
 
 	try {
 		await app.vault.process(abstract, (content) => {
 			const lines = content.split(/\r?\n/);
-			/** line → intended completed */
-			const intended = new Map<number, boolean>();
-
-			const mark = (t: ParsedTask, value: boolean): void => {
-				intended.set(t.line, value);
-			};
-
-			mark(task, completed);
-			if (link && fileTasks.length) {
-				for (const id of collectDescendantIds(task, byId)) {
-					const child = byId.get(id);
-					if (child) mark(child, completed);
-				}
-
-				const isComplete = (t: ParsedTask): boolean =>
-					intended.has(t.line) ? Boolean(intended.get(t.line)) : t.completed;
-
-				let parentId = task.parentId;
-				while (parentId) {
-					const parent = byId.get(parentId);
-					if (!parent) break;
-					const kids = parent.childIds
-						.map((id) => byId.get(id))
-						.filter((c): c is ParsedTask => !!c);
-					if (kids.length && kids.every(isComplete)) mark(parent, true);
-					else mark(parent, false);
-					parentId = parent.parentId;
-				}
-			}
 
 			for (const [line, value] of intended) {
 				if (line < 0 || line >= lines.length) continue;
 				lines[line] = applyCompletedMarkers(lines[line] ?? "", value);
 			}
+
+			/* Highest line first so earlier inserts do not shift later targets. */
+			spawnPlan.sort((a, b) => b.source.line - a.source.line);
+			for (const item of spawnPlan) {
+				const at = item.source.line;
+				if (at < 0 || at > lines.length) continue;
+				lines.splice(at, 0, item.nextLine);
+				spawnedNext = true;
+			}
+			/*
+			 * After descending inserts, spawn for original line L lands at
+			 * L + (number of spawns with a lower source line).
+			 */
+			for (const item of spawnPlan) {
+				let at = item.source.line;
+				for (const other of spawnPlan) {
+					if (other.source.line < item.source.line) at += 1;
+				}
+				spawnedInserts.push({ sourceId: item.source.id, line: at });
+			}
+
 			return lines.join("\n");
 		});
-		return true;
+		return { ok: true, spawnedNext, spawnedInserts };
 	} catch (error) {
 		console.error(error);
 		notice("noticeCompleteFailed");
-		return false;
+		return fail();
 	}
 }
 
@@ -225,12 +321,13 @@ export async function insertRootTask(
 	return result;
 }
 
-/** Update 📅 due (+ optional time) on an existing task line. */
+/** Update 📅 due (+ optional time) and 🔁 recurrence on an existing task line. */
 export async function setTaskDue(
 	app: App,
 	task: ParsedTask,
 	due: string | null,
 	dueTime: string | null = null,
+	recurrenceRule: string | null = null,
 ): Promise<boolean> {
 	const abstract = app.vault.getAbstractFileByPath(task.path);
 	if (!(abstract instanceof TFile)) {
@@ -241,7 +338,12 @@ export async function setTaskDue(
 		await app.vault.process(abstract, (content) => {
 			const lines = content.split(/\r?\n/);
 			if (task.line < 0 || task.line >= lines.length) return content;
-			lines[task.line] = applyDueToTaskLine(lines[task.line] ?? "", due, dueTime);
+			lines[task.line] = applyDueAndRecurrenceToTaskLine(
+				lines[task.line] ?? "",
+				due,
+				dueTime,
+				recurrenceRule,
+			);
 			return lines.join("\n");
 		});
 		return true;

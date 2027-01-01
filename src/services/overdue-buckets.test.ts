@@ -18,6 +18,7 @@ function task(due: string, title = due): ParsedTask {
 		doneDate: null,
 		priority: null,
 		recurring: false,
+		recurrenceRule: null,
 		hasDescription: false,
 		images: [],
 		indent: 0,

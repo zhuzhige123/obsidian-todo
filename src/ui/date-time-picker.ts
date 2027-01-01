@@ -1,5 +1,11 @@
 import { setIcon } from "obsidian";
 import {
+	buildRecurrenceRule,
+	matchRecurrencePreset,
+	type RecurrencePreset,
+	withWhenDone,
+} from "../services/task-recurrence";
+import {
 	addDays,
 	formatDueCapsule,
 	formatMonthTitle,
@@ -14,6 +20,8 @@ import { el, clearChildren } from "./dom";
 export interface DueSelection {
 	due: string | null;
 	dueTime: string | null;
+	/** Tasks recurrence rule text after 🔁; null = no recurrence. */
+	recurrenceRule: string | null;
 }
 
 export interface DateTimePickerLabels {
@@ -24,6 +32,16 @@ export interface DateTimePickerLabels {
 	nextMonth: string;
 	/** Optional Sunday-start weekday shorts; falls back to locale runtime labels. */
 	weekdayLabels?: readonly string[];
+	recurrenceRepeat: string;
+	recurrenceNone: string;
+	recurrenceDaily: string;
+	recurrenceWeekday: string;
+	recurrencePresetWeekly: string;
+	recurrencePresetMonthly: string;
+	recurrenceYearly: string;
+	recurrenceWhenDone: string;
+	/** Used to humanize custom / unmatched rules in the panel. */
+	formatRecurrence: (rule: string | null) => string;
 }
 
 export interface DueControlOptions {
@@ -48,6 +66,25 @@ interface Cell {
 const PANEL_WIDTH_PX = 300;
 const PLACEHOLDER_HOUR = 12;
 const PLACEHOLDER_MINUTE = 0;
+const PANEL_ESTIMATED_HEIGHT_PX = 460;
+
+const RECURRENCE_PRESET_ORDER: Array<Exclude<RecurrencePreset, "custom">> = [
+	"none",
+	"daily",
+	"weekday",
+	"weekly",
+	"monthly",
+	"yearly",
+];
+
+function normalizeDueSelection(value: DueSelection): DueSelection {
+	const due = value.due;
+	return {
+		due,
+		dueTime: due ? value.dueTime : null,
+		recurrenceRule: due ? value.recurrenceRule : null,
+	};
+}
 
 let activeCloser: (() => void) | null = null;
 /** Per-view close hooks — multi-leaf safe (no single overwrite). */
@@ -131,7 +168,7 @@ function placePanel(panel: HTMLElement, anchor: HTMLElement): void {
 	panel.style.width = `${width}px`;
 	panel.style.left = `${Math.round(left)}px`;
 
-	const estimatedHeight = 360;
+	const estimatedHeight = PANEL_ESTIMATED_HEIGHT_PX;
 	const below = rect.bottom + 8;
 	const above = rect.top - estimatedHeight - 8;
 	const top =
@@ -156,10 +193,11 @@ function openDateTimePanel(
 	const today = toLocalDateKey();
 	const allowDueTime = panelOptions?.allowDueTime !== false;
 
-	let value: DueSelection = {
+	let value: DueSelection = normalizeDueSelection({
 		due: initial.due,
 		dueTime: allowDueTime && initial.due ? initial.dueTime : null,
-	};
+		recurrenceRule: initial.due ? initial.recurrenceRule : null,
+	});
 	let cursor = value.due ?? today;
 	let viewMonth = parseLocalDateKey(cursor);
 
@@ -194,12 +232,13 @@ function openDateTimePanel(
 	}
 	const grid = el("div", { cls: "todo-dt-panel__grid", parent: panel });
 	const footer = el("div", { cls: "todo-dt-panel__footer", parent: panel });
+	const repeatSection = el("div", { cls: "todo-dt-panel__repeat", parent: panel });
 
-	const emit = (next: DueSelection, opts?: { rerenderTime?: boolean }): void => {
-		value = {
-			due: next.due,
-			dueTime: next.due ? next.dueTime : null,
-		};
+	const emit = (
+		next: DueSelection,
+		opts?: { rerenderTime?: boolean; rerenderRepeat?: boolean },
+	): void => {
+		value = normalizeDueSelection(next);
 		if (!value.due) {
 			timeEditing = false;
 			timeDirty = false;
@@ -210,7 +249,156 @@ function openDateTimePanel(
 		renderMonth();
 		renderGrid();
 		if (opts?.rerenderTime !== false) renderTime();
+		if (opts?.rerenderRepeat !== false) renderRepeat();
 		placePanel(panel, anchor);
+	};
+
+	const anchorDueForRecurrence = (): string => value.due ?? cursor ?? today;
+
+	/** Keep weekly/monthly rules aligned with the selected due day. */
+	const recurrenceForDue = (
+		due: string,
+		rule: string | null,
+	): string | null => {
+		if (!rule) return null;
+		const matched = matchRecurrencePreset(rule);
+		if (matched.preset === "none" || matched.preset === "custom") return rule;
+		return buildRecurrenceRule(matched.preset, due, matched.whenDone);
+	};
+
+	const applyRecurrencePreset = (
+		preset: Exclude<RecurrencePreset, "custom">,
+	): void => {
+		const due = anchorDueForRecurrence();
+		cursor = due;
+		viewMonth = parseLocalDateKey(due);
+		const matched = matchRecurrencePreset(value.recurrenceRule);
+		if (preset === "none") {
+			emit({
+				due: value.due,
+				dueTime: value.dueTime,
+				recurrenceRule: null,
+			});
+			return;
+		}
+		emit({
+			due,
+			dueTime: value.dueTime,
+			recurrenceRule: buildRecurrenceRule(preset, due, matched.whenDone),
+		});
+	};
+
+	const renderRepeat = (): void => {
+		clearChildren(repeatSection);
+		el("div", {
+			cls: "todo-dt-panel__repeat-label",
+			text: labels.recurrenceRepeat,
+			parent: repeatSection,
+		});
+
+		const matched = matchRecurrencePreset(value.recurrenceRule);
+		const chips = el("div", {
+			cls: "todo-dt-panel__repeat-chips",
+			parent: repeatSection,
+		});
+
+		const presetLabel = (
+			preset: Exclude<RecurrencePreset, "custom">,
+		): string => {
+			switch (preset) {
+				case "none":
+					return labels.recurrenceNone;
+				case "daily":
+					return labels.recurrenceDaily;
+				case "weekday":
+					return labels.recurrenceWeekday;
+				case "weekly":
+					return labels.recurrencePresetWeekly;
+				case "monthly":
+					return labels.recurrencePresetMonthly;
+				case "yearly":
+					return labels.recurrenceYearly;
+			}
+		};
+
+		for (const preset of RECURRENCE_PRESET_ORDER) {
+			const selected =
+				matched.preset === preset ||
+				(preset === "none" && matched.preset === "none");
+			const btn = el("button", {
+				cls: [
+					"todo-dt-panel__repeat-chip",
+					"clickable-icon",
+					selected ? "is-selected" : "",
+				],
+				text: presetLabel(preset),
+				parent: chips,
+				attr: {
+					type: "button",
+					"aria-pressed": String(selected),
+				},
+			});
+			btn.addEventListener("click", (event) => {
+				event.preventDefault();
+				event.stopPropagation();
+				applyRecurrencePreset(preset);
+			});
+		}
+
+		if (matched.preset === "custom" && value.recurrenceRule) {
+			el("div", {
+				cls: "todo-dt-panel__repeat-custom",
+				text: labels.formatRecurrence(value.recurrenceRule),
+				parent: repeatSection,
+			});
+		}
+
+		if (matched.preset !== "none") {
+			const whenDone = el("button", {
+				cls: [
+					"todo-dt-panel__repeat-when-done",
+					"clickable-icon",
+					matched.whenDone ? "is-selected" : "",
+				],
+				text: labels.recurrenceWhenDone,
+				parent: repeatSection,
+				attr: {
+					type: "button",
+					"aria-pressed": String(matched.whenDone),
+				},
+			});
+			whenDone.addEventListener("click", (event) => {
+				event.preventDefault();
+				event.stopPropagation();
+				const due = anchorDueForRecurrence();
+				cursor = due;
+				viewMonth = parseLocalDateKey(due);
+				const nextWhenDone = !matched.whenDone;
+				if (
+					matched.preset === "custom" ||
+					matched.preset === "none"
+				) {
+					emit({
+						due,
+						dueTime: value.dueTime,
+						recurrenceRule: withWhenDone(
+							value.recurrenceRule ?? "",
+							nextWhenDone,
+						),
+					});
+					return;
+				}
+				emit({
+					due,
+					dueTime: value.dueTime,
+					recurrenceRule: buildRecurrenceRule(
+						matched.preset,
+						due,
+						nextWhenDone,
+					),
+				});
+			});
+		}
 	};
 
 	const close = (): void => {
@@ -282,7 +470,14 @@ function openDateTimePanel(
 		}
 		if (event.key === "Enter") {
 			event.preventDefault();
-			emit({ due: cursor, dueTime: value.dueTime }, { rerenderTime: false });
+			emit(
+				{
+					due: cursor,
+					dueTime: value.dueTime,
+					recurrenceRule: recurrenceForDue(cursor, value.recurrenceRule),
+				},
+				{ rerenderTime: false },
+			);
 			renderGrid();
 		}
 	};
@@ -298,7 +493,14 @@ function openDateTimePanel(
 		const due = value.due ?? today;
 		cursor = due;
 		viewMonth = parseLocalDateKey(due);
-		emit({ due, dueTime: normalized }, { rerenderTime: false });
+		emit(
+			{
+				due,
+				dueTime: normalized,
+				recurrenceRule: recurrenceForDue(due, value.recurrenceRule),
+			},
+			{ rerenderTime: false },
+		);
 		renderMonth();
 		renderGrid();
 	};
@@ -396,7 +598,11 @@ function openDateTimePanel(
 				event.stopPropagation();
 				cursor = cell.iso;
 				if (cell.outside) viewMonth = parseLocalDateKey(cell.iso);
-				emit({ due: cell.iso, dueTime: value.dueTime });
+				emit({
+					due: cell.iso,
+					dueTime: value.dueTime,
+					recurrenceRule: recurrenceForDue(cell.iso, value.recurrenceRule),
+				});
 			});
 		}
 	};
@@ -463,7 +669,14 @@ function openDateTimePanel(
 					cursor = today;
 					viewMonth = parseLocalDateKey(today);
 					/* Opening the editor must not write time; only ensure a date exists. */
-					emit({ due: today, dueTime: null }, { rerenderTime: false });
+					emit(
+						{
+							due: today,
+							dueTime: null,
+							recurrenceRule: recurrenceForDue(today, value.recurrenceRule),
+						},
+						{ rerenderTime: false },
+					);
 					renderMonth();
 					renderGrid();
 				}
@@ -620,16 +833,14 @@ function openDateTimePanel(
 	renderMonth();
 	renderGrid();
 	renderTime();
+	renderRepeat();
 	placePanel(panel, anchor);
 }
 
 /** Calendar icon + optional date capsule + clear; opens shared date/time panel. */
 export function renderDueControl(options: DueControlOptions): HTMLElement {
 	const { labels } = options;
-	let value: DueSelection = {
-		due: options.value.due,
-		dueTime: options.value.due ? options.value.dueTime : null,
-	};
+	let value: DueSelection = normalizeDueSelection(options.value);
 
 	const root = el("div", {
 		cls: [
@@ -690,10 +901,7 @@ export function renderDueControl(options: DueControlOptions): HTMLElement {
 	};
 
 	const apply = (next: DueSelection): void => {
-		value = {
-			due: next.due,
-			dueTime: next.due ? next.dueTime : null,
-		};
+		value = normalizeDueSelection(next);
 		sync();
 		options.onChange(value);
 	};
@@ -710,6 +918,7 @@ export function renderDueControl(options: DueControlOptions): HTMLElement {
 			{
 				due: value.due,
 				dueTime: options.allowDueTime === false ? null : value.dueTime,
+				recurrenceRule: value.recurrenceRule,
 			},
 			labels,
 			(next) => {
@@ -726,7 +935,7 @@ export function renderDueControl(options: DueControlOptions): HTMLElement {
 		event.preventDefault();
 		event.stopPropagation();
 		closeActiveDateTimePanel();
-		apply({ due: null, dueTime: null });
+		apply({ due: null, dueTime: null, recurrenceRule: null });
 	});
 
 	sync();

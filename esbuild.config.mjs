@@ -69,12 +69,31 @@ function deployArtifacts(reason = "rebuild") {
 	if (deployed === 0) console.warn("[deploy] no install dirs updated");
 }
 
+/**
+ * Coalesce rapid watch rebuilds into one vault copy + Hot Reload.
+ * Unrelated feature edits otherwise thrash disable/enable many times per
+ * minute; paired with a window-scoped AudioContext this keeps reload DX
+ * without stacking plugin lifecycle storms.
+ */
+let deployTimer = null;
+function scheduleDeploy(reason) {
+	if (prod) {
+		deployArtifacts(reason);
+		return;
+	}
+	if (deployTimer) clearTimeout(deployTimer);
+	deployTimer = setTimeout(() => {
+		deployTimer = null;
+		deployArtifacts(reason);
+	}, 250);
+}
+
 const deployPlugin = {
 	name: "deploy-todo-plugin",
 	setup(build) {
 		build.onEnd((result) => {
 			if (result.errors.length > 0) return;
-			deployArtifacts("js");
+			scheduleDeploy("js");
 		});
 	},
 };
@@ -123,7 +142,7 @@ fs.watch(stylesPath, { persistent: true }, () => {
 	if (stylesTimer) clearTimeout(stylesTimer);
 	stylesTimer = setTimeout(() => {
 		if (!fs.existsSync(stylesPath)) return;
-		deployArtifacts("css");
-	}, 80);
+		scheduleDeploy("css");
+	}, 250);
 });
 console.log("[dev] also watching styles.css for deploy");

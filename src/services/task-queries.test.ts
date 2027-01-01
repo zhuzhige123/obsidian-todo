@@ -1,7 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { ParsedTask, TaskPriority } from "../types";
-import { priorityRank, sortTasksForList } from "./task-queries";
+import {
+	CALENDAR_DAY_MARKER_CAP,
+	getMarkersForDay,
+	getTasksForCalendarDay,
+	priorityRank,
+	sortTasksForList,
+} from "./task-queries";
 
 function task(
 	partial: Partial<ParsedTask> & { title: string; priority?: TaskPriority },
@@ -19,11 +25,12 @@ function task(
 		title: partial.title,
 		due: partial.due ?? null,
 		dueTime: null,
-		scheduled: null,
-		created: null,
+		scheduled: partial.scheduled ?? null,
+		created: partial.created ?? null,
 		doneDate: null,
 		priority: partial.priority ?? null,
 		recurring: false,
+		recurrenceRule: null,
 		hasDescription: false,
 		images: [],
 		tags: [],
@@ -64,6 +71,110 @@ describe("priorityRank / sortTasksForList", () => {
 		assert.deepEqual(
 			sorted.map((t) => t.title),
 			["c", "b", "a"],
+		);
+	});
+});
+
+describe("calendar day load / markers", () => {
+	const today = "2027-01-05";
+
+	it("lists only open due or scheduled tasks for a day", () => {
+		const dayTasks = getTasksForCalendarDay(
+			[
+				task({ title: "due", due: "2027-01-05" }),
+				task({ title: "scheduled", scheduled: "2027-01-05" }),
+				task({ title: "created-only", created: "2027-01-05" }),
+				task({ title: "done", due: "2027-01-05", completed: true }),
+				task({ title: "other-day", due: "2027-01-06" }),
+			],
+			"2027-01-05",
+		);
+		assert.deepEqual(
+			dayTasks.map((t) => t.title),
+			["due", "scheduled"],
+		);
+	});
+
+	it("shows no markers when the day has no open load", () => {
+		assert.deepEqual(
+			getMarkersForDay(
+				[
+					task({ title: "created-only", created: "2027-01-05" }),
+					task({ title: "done", due: "2027-01-05", completed: true }),
+				],
+				"2027-01-05",
+				today,
+			),
+			[],
+		);
+	});
+
+	it("uses one blue dot per open load when nothing is overdue", () => {
+		assert.deepEqual(
+			getMarkersForDay(
+				[
+					task({ title: "a", due: "2027-01-05" }),
+					task({ title: "b", scheduled: "2027-01-05" }),
+				],
+				"2027-01-05",
+				today,
+			),
+			["due", "due"],
+		);
+	});
+
+	it("paints the whole day red when any open load is overdue, and counts tasks", () => {
+		assert.deepEqual(
+			getMarkersForDay(
+				[
+					task({ title: "late", due: "2027-01-01" }),
+					task({ title: "plan", scheduled: "2027-01-01" }),
+					task({ title: "also-late", due: "2027-01-01" }),
+				],
+				"2027-01-01",
+				today,
+			),
+			["overdue", "overdue", "overdue"],
+		);
+		assert.deepEqual(
+			getMarkersForDay(
+				[task({ title: "scheduled-but-due-earlier", due: "2027-01-01", scheduled: "2027-01-05" })],
+				"2027-01-05",
+				today,
+			),
+			["overdue"],
+		);
+	});
+
+	it("caps dots at CALENDAR_DAY_MARKER_CAP meaning that many or more", () => {
+		const many = Array.from({ length: CALENDAR_DAY_MARKER_CAP + 2 }, (_, i) =>
+			task({ title: `t${i}`, due: "2027-01-05" }),
+		);
+		assert.deepEqual(
+			getMarkersForDay(many, "2027-01-05", today),
+			Array.from({ length: CALENDAR_DAY_MARKER_CAP }, () => "due"),
+		);
+	});
+
+	it("counts a task once when both due and scheduled fall on the same day", () => {
+		assert.deepEqual(
+			getMarkersForDay(
+				[task({ title: "both", due: "2027-01-05", scheduled: "2027-01-05" })],
+				"2027-01-05",
+				today,
+			),
+			["due"],
+		);
+	});
+
+	it("keeps completed tasks dark (no green / no leftover dots)", () => {
+		assert.deepEqual(
+			getMarkersForDay(
+				[task({ title: "done", due: "2027-01-01", completed: true })],
+				"2027-01-01",
+				today,
+			),
+			[],
 		);
 	});
 });

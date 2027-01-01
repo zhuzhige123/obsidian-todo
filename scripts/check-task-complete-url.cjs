@@ -31,4 +31,51 @@ if (/sharedAudio/.test(mainJs) || !/AudioContext/.test(mainJs)) {
 	process.exit(1);
 }
 
+if (!/bindTaskCompleteSoundEnabled/.test(mainJs) || !/disposeTaskCompleteSound/.test(mainJs)) {
+	console.error(
+		"task-complete sound must bind settings enable + dispose on unload",
+	);
+	process.exit(1);
+}
+
+/* Window-scoped runtime: survives Hot Reload so we do not burn Chromium's ~6 context cap. */
+if (!/__weaveTodoTaskCompleteSoundRuntime/.test(mainJs)) {
+	console.error(
+		"task-complete sound must keep AudioContext on window (__weaveTodoTaskCompleteSoundRuntime)",
+	);
+	process.exit(1);
+}
+
+/*
+ * dispose must not close() the shared context — that recreates the Hot Reload
+ * create/close thrash that silently kills sound after a few unrelated rebuilds.
+ */
+const disposeIdx = mainJs.indexOf("function disposeTaskCompleteSound");
+if (disposeIdx < 0) {
+	console.error("missing disposeTaskCompleteSound");
+	process.exit(1);
+}
+const disposeSlice = mainJs.slice(disposeIdx, disposeIdx + 280);
+if (/\.close\s*\(/.test(disposeSlice)) {
+	console.error(
+		"disposeTaskCompleteSound must not call AudioContext.close (Hot Reload context-cap)",
+	);
+	process.exit(1);
+}
+
+/* Failed decode must clear the in-flight promise so the next play can retry. */
+if (!/decodePromise = null/.test(mainJs)) {
+	console.error("task-complete decode failures must clear decodePromise for retry");
+	process.exit(1);
+}
+
+/* Wiring still present after view refactors (complete path + settings preview). */
+const playCalls = mainJs.match(/playTaskCompleteSound\(/g) ?? [];
+if (playCalls.length < 2) {
+	console.error(
+		`expected playTaskCompleteSound( at least twice (complete + preview), found ${playCalls.length}`,
+	);
+	process.exit(1);
+}
+
 console.log("ok", url.slice(0, 48) + "...", `(${url.length} chars)`);

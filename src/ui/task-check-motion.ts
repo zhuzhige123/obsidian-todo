@@ -2,6 +2,7 @@ import type { ParsedTask } from "../types";
 import { computeCheckState } from "../services/task-tree";
 import { pruneEmptyChildrenRail } from "./task-dom";
 import { setTaskCollapsed } from "./task-forest";
+import { syncNestAddButtonState } from "./task-row";
 import {
 	clearAutoCollapsedByCheck,
 	isAutoCollapsedByCheck,
@@ -53,6 +54,7 @@ export function setChildrenRailCollapsed(row: HTMLElement, collapsed: boolean): 
 		twist.classList.toggle("is-collapsed", collapsed);
 		twist.setAttribute("aria-expanded", String(!collapsed));
 	}
+	syncNestAddButtonState(row, collapsed);
 }
 
 function applySettledDone(row: HTMLElement, completed: boolean): void {

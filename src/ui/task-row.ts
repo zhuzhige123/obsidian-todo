@@ -1,6 +1,10 @@
 import { TFile, setIcon, type App } from "obsidian";
 import { getTaskVisualKind } from "../services/task-kind";
-import { TASK_BRANCH_PAD_PX, TASK_ROW_PAD_LEFT_PX } from "../constants";
+import {
+	TASK_BRANCH_PAD_PX,
+	TASK_MAX_DEPTH,
+	TASK_ROW_PAD_LEFT_PX,
+} from "../constants";
 import type { ParsedTask, PriorityDisplayMode, TaskPriority } from "../types";
 import { markerForPriority } from "../services/task-parser";
 import { formatShortDate, isOverdue, toLocalDateKey } from "../utils/dates";
@@ -17,6 +21,32 @@ import { applyObsidianTooltip } from "../utils/obsidian-tooltip";
 import { el } from "./dom";
 import { renderTagChip } from "./tag-chip";
 
+/**
+ * Keep nest `+` disabled / tooltip in sync with live collapse (forest twist
+ * or auto-collapse-on-complete) without rebinding the row.
+ */
+export function syncNestAddButtonState(
+	taskRow: HTMLElement,
+	collapsed: boolean,
+): void {
+	const add = taskRow.querySelector(":scope > .todo-task__add");
+	if (!(add instanceof HTMLButtonElement)) return;
+	const atMaxDepth = add.dataset.todoMaxDepth === "1";
+	const blocked = collapsed || atMaxDepth;
+	add.classList.toggle("is-disabled", blocked);
+	add.toggleAttribute("disabled", blocked);
+	add.setAttribute("aria-disabled", String(blocked));
+	const tip = blocked
+		? atMaxDepth
+			? add.dataset.todoAddLabelMaxDepth
+			: add.dataset.todoAddLabelCollapsed
+		: add.dataset.todoAddLabelReady;
+	if (tip) {
+		add.setAttribute("aria-label", tip);
+		applyObsidianTooltip(add, tip);
+	}
+}
+
 export interface TaskRowHandlers {
 	onOpen: (task: ParsedTask) => void;
 	onToggleComplete: (task: ParsedTask, completed: boolean) => void;
@@ -26,11 +56,12 @@ export interface TaskRowHandlers {
 	onNestCollapse?: (task: ParsedTask, collapsed: boolean) => void;
 	/** Mark row as the keyboard / shortcut selection target. */
 	onSelect?: (task: ParsedTask) => void;
-	/** Update 📅 due (+ optional time) on an existing task. */
+	/** Update 📅 due (+ optional time) and 🔁 recurrence on an existing task. */
 	onSetDue?: (
 		task: ParsedTask,
 		due: string | null,
 		dueTime: string | null,
+		recurrenceRule: string | null,
 	) => void;
 	/** Replace Tasks priority emoji on an existing task. */
 	onSetPriority?: (task: ParsedTask, priority: TaskPriority) => void;
@@ -87,6 +118,8 @@ export interface TaskRowLabels {
 	collapseChildren: string;
 	expandChildren: string;
 	recurring: string;
+	/** Humanize Tasks recurrence rule for the row meta tooltip. */
+	formatRecurrence: (rule: string | null) => string;
 	createdToday: string;
 	hasAttachment: string;
 	bugIssue: string;
@@ -130,6 +163,15 @@ const DEFAULT_DUE_PICKER: DateTimePickerLabels = {
 	closePanel: "关闭",
 	prevMonth: "上一月",
 	nextMonth: "下一月",
+	recurrenceRepeat: "重复",
+	recurrenceNone: "不重复",
+	recurrenceDaily: "每天",
+	recurrenceWeekday: "每个工作日",
+	recurrencePresetWeekly: "每周",
+	recurrencePresetMonthly: "每月",
+	recurrenceYearly: "每年",
+	recurrenceWhenDone: "完成后起算",
+	formatRecurrence: (rule) => rule?.trim() || "重复",
 };
 
 const DEFAULT_LABELS: TaskRowLabels = {
@@ -144,6 +186,7 @@ const DEFAULT_LABELS: TaskRowLabels = {
 	collapseChildren: "折叠子任务",
 	expandChildren: "展开子任务",
 	recurring: "重复",
+	formatRecurrence: (rule) => rule?.trim() || "重复",
 	createdToday: "创建于当天",
 	hasAttachment: "附图",
 	bugIssue: "待解决问题",
@@ -298,7 +341,9 @@ export function renderTaskRow(
 			event.preventDefault();
 			event.stopPropagation();
 			const live = resolveLiveTask(row, task, handlers.getTaskById);
-			nest.onToggleCollapse(live, !nest.collapsed);
+			/* Read live DOM — forest toggles locally without rebinding the row. */
+			const currentlyCollapsed = twist.classList.contains("is-collapsed");
+			nest.onToggleCollapse(live, !currentlyCollapsed);
 		});
 	} else {
 		el("span", {
@@ -358,6 +403,7 @@ export function renderTaskRow(
 		value: {
 			due: dueKey,
 			dueTime: handlers.allowDueTime === false ? null : task.dueTime,
+			recurrenceRule: task.recurrenceRule,
 		},
 		labels: labels.duePicker,
 		cls: [
@@ -368,7 +414,12 @@ export function renderTaskRow(
 		onPremiumRequired: handlers.onPremiumRequired,
 		onChange: (next) => {
 			const live = resolveLiveTask(row, task, handlers.getTaskById);
-			handlers.onSetDue?.(live, next.due, next.dueTime);
+			handlers.onSetDue?.(
+				live,
+				next.due,
+				next.dueTime,
+				next.recurrenceRule,
+			);
 		},
 	});
 
@@ -394,7 +445,9 @@ export function renderTaskRow(
 			parent: chips,
 		});
 		safeSetIcon(ico, "refresh-cw");
-		applyObsidianTooltip(ico, labels.recurring);
+		const tip =
+			labels.formatRecurrence(task.recurrenceRule) || labels.recurring;
+		applyObsidianTooltip(ico, tip);
 	}
 
 	if (task.images.length > 0) {
@@ -499,10 +552,11 @@ export function renderTaskRow(
 
 	if (canAddSubtask) {
 		const disabled = nest?.addDisabled === true;
+		const atMaxDepth = nest?.addDisabledReason === "max-depth";
 		const disabledTitle =
 			nest?.addDisabledReason === "collapsed"
 				? labels.addSubtaskDisabledCollapsed
-				: nest?.addDisabledReason === "max-depth"
+				: atMaxDepth
 					? labels.addSubtaskMaxDepth
 					: labels.addSubtask;
 		const add = el("button", {
@@ -512,6 +566,10 @@ export function renderTaskRow(
 				type: "button",
 				"aria-label": disabledTitle,
 				"aria-disabled": disabled ? "true" : "false",
+				"data-todo-max-depth": atMaxDepth || task.depth >= TASK_MAX_DEPTH ? "1" : "0",
+				"data-todo-add-label-ready": labels.addSubtask,
+				"data-todo-add-label-collapsed": labels.addSubtaskDisabledCollapsed,
+				"data-todo-add-label-max-depth": labels.addSubtaskMaxDepth,
 			},
 		});
 		if (disabled) add.setAttribute("disabled", "true");
@@ -520,7 +578,10 @@ export function renderTaskRow(
 		add.addEventListener("click", (event) => {
 			event.preventDefault();
 			event.stopPropagation();
-			if (disabled) return;
+			/* Live DOM — forest may clear disabled after expand without rebinding. */
+			if (add.classList.contains("is-disabled") || add.hasAttribute("disabled")) {
+				return;
+			}
 			const live = resolveLiveTask(row, task, handlers.getTaskById);
 			handlers.onSelect?.(live);
 			handlers.onAddSubtask?.(live);

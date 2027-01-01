@@ -62,7 +62,10 @@ export interface ParsedTask {
 	created: string | null;
 	doneDate: string | null;
 	priority: TaskPriority;
+	/** True when the line has a Tasks `🔁` field. */
 	recurring: boolean;
+	/** Text after `🔁` (trimmed); null when the field is absent. */
+	recurrenceRule: string | null;
 	hasDescription: boolean;
 	/** Wiki/markdown image embed targets stripped from the title */
 	images: string[];

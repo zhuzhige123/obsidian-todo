@@ -74,32 +74,42 @@ export function getSuggestionBuckets(
 	return { overdue, dueToday, soon };
 }
 
+/**
+ * Calendar day load: incomplete tasks with due or scheduled on that day.
+ * Creation date alone is not load — keep list membership and dots in sync.
+ */
+export function isOpenCalendarLoadOnDay(task: ParsedTask, day: string): boolean {
+	if (task.completed) return false;
+	return task.due === day || task.scheduled === day;
+}
+
 export function getTasksForCalendarDay(
 	tasks: ParsedTask[],
 	day: string,
 ): ParsedTask[] {
-	return tasks.filter((t) => {
-		if (t.completed) return false;
-		return t.due === day || t.created === day || t.scheduled === day;
-	});
+	return tasks.filter((t) => isOpenCalendarLoadOnDay(t, day));
 }
 
-export type DayMarker = "overdue" | "due" | "created";
+/** Capsule color under a day: overdue (red) or open load (blue). */
+export type DayMarker = "overdue" | "due";
 
-/** Marker meaning: overdue = due that day and still incomplete. */
+/** Max capsule dots per day; a full row means this many or more open tasks. */
+export const CALENDAR_DAY_MARKER_CAP = 4;
+
+/**
+ * Day health signal for the calendar:
+ * - color = worst status among that day's open load (any overdue → all red, else blue)
+ * - count = open due/scheduled tasks that day, capped at {@link CALENDAR_DAY_MARKER_CAP} (full = N+)
+ * - completed / no open load → no dots; due+scheduled on the same task counts once
+ */
 export function getMarkersForDay(tasks: ParsedTask[], day: string, today: string): DayMarker[] {
-	const markers = new Set<DayMarker>();
-	for (const task of tasks) {
-		if (task.completed) continue;
-		if (task.due === day) {
-			if (day < today) markers.add("overdue");
-			else markers.add("due");
-		}
-		if (task.created === day) markers.add("created");
-		if (task.scheduled === day && task.due !== day) markers.add("due");
-	}
-	const order: DayMarker[] = ["overdue", "due", "created"];
-	return order.filter((m) => markers.has(m));
+	const dayTasks = getTasksForCalendarDay(tasks, day);
+	const count = Math.min(dayTasks.length, CALENDAR_DAY_MARKER_CAP);
+	if (count === 0) return [];
+	const tone: DayMarker = dayTasks.some((task) => isOverdue(task.due, today, false))
+		? "overdue"
+		: "due";
+	return Array.from({ length: count }, () => tone);
 }
 
 export function groupTasksByPath(tasks: ParsedTask[]): Map<string, ParsedTask[]> {

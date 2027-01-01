@@ -7,6 +7,7 @@ import {
 } from "./task-draft-row";
 import {
 	renderTaskRow,
+	syncNestAddButtonState,
 	type TaskRowHandlers,
 	type TaskRowLabels,
 	type TaskRowMode,
@@ -280,6 +281,10 @@ export function renderTaskForest(options: RenderTaskForestOptions): TaskTreeNode
 					if (childrenEl) {
 						const twist = wrap.querySelector(":scope > .todo-task .todo-task__twist");
 						toggleChildrenCollapsed(childrenEl, twist, nextCollapsed);
+					}
+					const taskRow = wrap.querySelector(":scope > .todo-task");
+					if (taskRow instanceof HTMLElement) {
+						syncNestAddButtonState(taskRow, nextCollapsed);
 					}
 					/* Intentionally no onNestCollapse → refresh: channel + branch
 					   animate with the children container; full re-render would flicker. */

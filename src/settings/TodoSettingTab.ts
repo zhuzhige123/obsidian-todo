@@ -186,7 +186,7 @@ export class TodoSettingTab extends PluginSettingTab {
 			.setName(t("settingsEnableTaskCompleteSound"))
 			.setDesc(t("settingsEnableTaskCompleteSoundDesc"))
 			.addToggle((toggle) => {
-				toggle.setValue(settings.enableTaskCompleteSound !== false);
+				toggle.setValue(settings.enableTaskCompleteSound === true);
 				toggle.onChange(async (value) => {
 					settings.enableTaskCompleteSound = value;
 					await this.plugin.savePluginData();
@@ -196,7 +196,8 @@ export class TodoSettingTab extends PluginSettingTab {
 				btn.setIcon("play")
 					.setTooltip(t("settingsTaskCompleteSoundPreview"))
 					.onClick(() => {
-						playTaskCompleteSound();
+						/* Preview ignores the toggle so users can audition while muted. */
+						playTaskCompleteSound({ force: true });
 					});
 			});
 		new Setting(nestPanel.host)

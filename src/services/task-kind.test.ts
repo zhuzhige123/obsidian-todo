@@ -16,6 +16,7 @@ function task(partial: Partial<ParsedTask> & Pick<ParsedTask, "title" | "path">)
 		doneDate: null,
 		priority: null,
 		recurring: false,
+		recurrenceRule: null,
 		hasDescription: false,
 		images: [],
 		indent: 0,

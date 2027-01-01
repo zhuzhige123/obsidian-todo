@@ -1,5 +1,7 @@
 import { TASK_MAX_DEPTH } from "../constants";
 import type { ParsedTask, TaskPriority } from "../types";
+import { addDays, daysBetween, toLocalDateKey } from "../utils/dates";
+import { nextReferenceDateKey } from "./task-recurrence";
 
 const TASK_LINE_RE = /^(\s*)[-*+]\s+\[([ xX])\]\s+(.*)$/;
 
@@ -11,6 +13,11 @@ const SCHEDULED_RE = new RegExp(String.raw`⏳\s*(${DATE_TOKEN})`);
 const CREATED_RE = new RegExp(String.raw`➕\s*(${DATE_TOKEN})`);
 const DONE_RE = new RegExp(String.raw`✅\s*(${DATE_TOKEN})`);
 const RECURRING_RE = /🔁/;
+/** Body text after 🔁 until the next Tasks field / tag / EOL. */
+const RECURRENCE_RULE_RE =
+	/🔁\s*([^📅📆🗓⏳⌛➕✅🛫❌🏁⛔🆔🔺⏫🔼🔽⏬#\n]*)/u;
+const RECURRENCE_FIELD_RE =
+	/\s*🔁\s*[^📅📆🗓⏳⌛➕✅🛫❌🏁⛔🆔🔺⏫🔼🔽⏬#\n]*/gu;
 const TAG_RE = /#([^\s#]+)/g;
 /** Obsidian wiki image embed: `![[file.png]]` / `![[file.png|100]]` */
 const WIKI_EMBED_RE = /!\[\[([^\]|#]+)(?:\|[^\]]*)?\]\]/g;
@@ -44,13 +51,20 @@ export function markerForPriority(priority: Exclude<TaskPriority, null>): string
 /** Strip Tasks plugin fields from the visible title. */
 const STRIP_MARKERS_RE = new RegExp(
 	[
-		String.raw`🔁\s*[^📅⏳➕✅🛫🔺⏫🔼🔽⏬#\n]*`,
+		String.raw`🔁\s*[^📅📆🗓⏳⌛➕✅🛫❌🏁⛔🆔🔺⏫🔼🔽⏬#\n]*`,
 		String.raw`[📅⏳➕✅🛫]\s*${DATE_TOKEN}`,
 		String.raw`(?:🔺|⏫|🔼|🔽|⏬)\uFE0F?`,
 		String.raw`(?:^|\s)(?:id|blockId|dependsOn|onCompletion|created|scheduled|due|start|done)::\S+`,
 	].join("|"),
 	"giu",
 );
+
+/** Trimmed Tasks recurrence rule text after 🔁; null when the field is absent. */
+export function extractRecurrenceRule(body: string): string | null {
+	if (!RECURRING_RE.test(body)) return null;
+	const matched = body.match(RECURRENCE_RULE_RE);
+	return (matched?.[1] ?? "").trim().replace(/\s+/g, " ");
+}
 
 function toDateKey(token: string | undefined): string | null {
 	if (!token) return null;
@@ -144,6 +158,7 @@ export function parseTaskLine(path: string, line: number, raw: string): ParsedTa
 	const { images, without: bodyWithoutImages } = extractImages(body);
 	const title = stripMarkers(bodyWithoutImages);
 	if (!title) return null;
+	const recurrenceRule = extractRecurrenceRule(body);
 
 	return {
 		id: fingerprint(path, line, title, due, scheduled),
@@ -162,7 +177,8 @@ export function parseTaskLine(path: string, line: number, raw: string): ParsedTa
 		created,
 		doneDate,
 		priority: parsePriority(body),
-		recurring: RECURRING_RE.test(body),
+		recurring: recurrenceRule !== null,
+		recurrenceRule,
 		hasDescription: false,
 		images,
 		tags: parseTags(body),
@@ -257,6 +273,77 @@ export function applyDueToTaskLine(
 	if (!due) return without.trimEnd();
 	const token = dueTime ? `${due} ${dueTime}` : due;
 	return `${without.trimEnd()} 📅 ${token}`;
+}
+
+/** Replace or remove the 🔁 recurrence field on a raw task line. */
+export function applyRecurrenceToTaskLine(
+	raw: string,
+	recurrenceRule: string | null,
+): string {
+	RECURRENCE_FIELD_RE.lastIndex = 0;
+	const without = raw.replace(RECURRENCE_FIELD_RE, " ").replace(/[ \t]{2,}/g, " ");
+	if (recurrenceRule == null) return without.trimEnd();
+	const rule = recurrenceRule.trim().replace(/\s+/g, " ");
+	if (!rule) return `${without.trimEnd()} 🔁`;
+	return `${without.trimEnd()} 🔁 ${rule}`;
+}
+
+/**
+ * Write due (+ optional time) and recurrence together.
+ * Clearing due also clears recurrence (loop loses its date anchor).
+ */
+export function applyDueAndRecurrenceToTaskLine(
+	raw: string,
+	due: string | null,
+	dueTime: string | null = null,
+	recurrenceRule: string | null = null,
+): string {
+	const withDue = applyDueToTaskLine(raw, due, dueTime);
+	if (!due) return applyRecurrenceToTaskLine(withDue, null);
+	return applyRecurrenceToTaskLine(withDue, recurrenceRule);
+}
+
+const SHIFT_DATE_FIELD_RE = new RegExp(
+	String.raw`([📅⏳🛫])\s*(${DATE_TOKEN})`,
+	"gu",
+);
+
+/** Shift 📅 / ⏳ / 🛫 calendar dates by whole days; keep the first HH:mm if any. */
+export function shiftTaskLineDates(raw: string, dayDelta: number): string {
+	if (dayDelta === 0) return raw;
+	SHIFT_DATE_FIELD_RE.lastIndex = 0;
+	return raw.replace(SHIFT_DATE_FIELD_RE, (full, emoji: string, token: string) => {
+		const date = toDateKey(token);
+		if (!date) return full;
+		const nextDate = addDays(date, dayDelta);
+		const time = toTimeKey(token);
+		return time ? `${emoji} ${nextDate} ${time}` : `${emoji} ${nextDate}`;
+	});
+}
+
+/**
+ * Build the next incomplete occurrence line (Tasks: insert above the done row).
+ * Returns null when recurrence cannot be advanced.
+ */
+export function buildNextOccurrenceLine(
+	task: ParsedTask,
+	todayKey: string = toLocalDateKey(),
+): string | null {
+	const rule = task.recurrenceRule;
+	if (rule == null || rule === "") return null;
+	const reference = task.due ?? task.scheduled;
+	if (!reference) return null;
+	const nextRef = nextReferenceDateKey(rule, reference, todayKey);
+	if (!nextRef) return null;
+	const dayDelta = daysBetween(reference, nextRef);
+	if (!Number.isFinite(dayDelta)) return null;
+
+	let line = toggleTaskLineCompleted(task.raw, false);
+	line = line.replace(new RegExp(String.raw`\s*✅\s*${DATE_TOKEN}`, "g"), "");
+	line = line.replace(new RegExp(String.raw`\s*➕\s*${DATE_TOKEN}`, "g"), "");
+	line = line.replace(new RegExp(String.raw`\s*❌\s*${DATE_TOKEN}`, "g"), "");
+	line = shiftTaskLineDates(line, dayDelta);
+	return line.trimEnd();
 }
 
 /**

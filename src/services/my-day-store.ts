@@ -38,7 +38,7 @@ export class MyDayStore {
 		return this.data.myDayDate;
 	}
 
-	/** Explicit pins only — use resolveMyDayTasks for the visible list. */
+	/** Explicit pins only — use resolveMyDayTasks + expandMyDayVisibleTasks for UI. */
 	getIds(): string[] {
 		this.ensureToday();
 		return [...this.data.myDayIds];

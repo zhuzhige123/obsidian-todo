@@ -1,12 +1,16 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+	applyDueAndRecurrenceToTaskLine,
 	applyDueToTaskLine,
 	applyPriorityToTaskLine,
+	applyRecurrenceToTaskLine,
+	buildNextOccurrenceLine,
 	buildTaskMarkdownLine,
 	parseTaskLine,
 	parseTasksInMarkdown,
 	shiftLineIndent,
+	shiftTaskLineDates,
 	toggleTaskLineCompleted,
 } from "./task-parser";
 
@@ -22,6 +26,7 @@ describe("task-parser", () => {
 		assert.equal(task.due, "2026-11-26");
 		assert.equal(task.priority, "high");
 		assert.equal(task.recurring, true);
+		assert.equal(task.recurrenceRule, "every day");
 		assert.deepEqual(task.tags, ["#work"]);
 		assert.equal(task.completed, false);
 	});
@@ -48,6 +53,67 @@ describe("task-parser", () => {
 			"- [ ] Ship 📅 2026-12-21 09:30",
 		);
 		assert.equal(applyDueToTaskLine("- [ ] Ship 📅 2026-11-01 08:00", null), "- [ ] Ship");
+	});
+
+	it("writes and clears Tasks recurrence without dropping other fields", () => {
+		assert.equal(
+			applyRecurrenceToTaskLine("- [ ] Ship ⏫ 📅 2026-11-01", "every day"),
+			"- [ ] Ship ⏫ 📅 2026-11-01 🔁 every day",
+		);
+		assert.equal(
+			applyRecurrenceToTaskLine(
+				"- [ ] Ship 📅 2026-11-01 🔁 every week on Sunday #work",
+				"every weekday when done",
+			),
+			"- [ ] Ship 📅 2026-11-01 #work 🔁 every weekday when done",
+		);
+		assert.equal(
+			applyRecurrenceToTaskLine("- [ ] Ship 🔁 every day 📅 2026-11-01", null),
+			"- [ ] Ship 📅 2026-11-01",
+		);
+		assert.equal(
+			applyDueAndRecurrenceToTaskLine(
+				"- [ ] Ship 📅 2026-11-01 🔁 every day",
+				null,
+				null,
+				"every week on Monday",
+			),
+			"- [ ] Ship",
+		);
+		assert.equal(
+			applyDueAndRecurrenceToTaskLine(
+				"- [ ] Ship",
+				"2026-12-01",
+				null,
+				"every month on the 1st",
+			),
+			"- [ ] Ship 📅 2026-12-01 🔁 every month on the 1st",
+		);
+	});
+
+	it("builds the next recurrence line above-compatible with Tasks", () => {
+		const task = parseTaskLine(
+			"a.md",
+			0,
+			"- [ ] Sweep ⏳ 2026-11-26 📅 2026-11-27 🔁 every week when done",
+		);
+		assert.ok(task);
+		assert.equal(
+			shiftTaskLineDates("- [ ] Sweep 📅 2026-11-27 09:30", 7),
+			"- [ ] Sweep 📅 2026-12-04 09:30",
+		);
+		const next = buildNextOccurrenceLine(task, "2026-11-28");
+		assert.equal(
+			next,
+			"- [ ] Sweep ⏳ 2026-12-04 📅 2026-12-05 🔁 every week when done",
+		);
+		const unsupported = parseTaskLine(
+			"a.md",
+			0,
+			"- [ ] Odd 📅 2026-11-26 🔁 every 6 months on the 2nd Wednesday",
+		);
+		assert.ok(unsupported);
+		assert.equal(buildNextOccurrenceLine(unsupported, "2026-11-28"), null);
 	});
 
 	it("rewrites priority without stacking markers", () => {

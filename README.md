@@ -97,6 +97,7 @@ The last tab is remembered. The My Day list refreshes on each calendar day.
 - Stored in plugin data (`myDayIds` + `myDayDate`); **clears across days** so you pick again each morning.
 - Items can be removed; empty state includes guidance and an add entry.
 - Complements due dates in notes: “only these few things today.”
+- **Nesting**: pinning / due-today on a parent also shows its incomplete children indented under it (children are not auto-pinned). A child-only pin stays top-level and does **not** pull the parent in. Parent + child both members → one nested tree, no duplicate rows.
 - Optional **Series My Day cards** (Review / Reader) when premium is unlocked.
 
 ### 2. Suggested
@@ -119,7 +120,7 @@ A date-driven workspace — not a variant of Suggested.
 |------|------|
 | Search | Same search as the toolbar (fielded search **premium**) |
 | Calendar | Pick a day; multi-density and load markers (**premium** for advanced calendar) |
-| Task list | Incomplete tasks **due / scheduled / created** that day; optional group by document |
+| Task list | Incomplete tasks **due / scheduled** that day; optional group by document |
 | Daily note | Bridge from “see tasks” to “write the day” |
 
 ### 4. Tasks
@@ -232,12 +233,12 @@ A bare `due:` while typing does not become a text needle. Search scopes the curr
 | `⏳` | Scheduled |
 | `➕` | Created |
 | `✅` | Done date |
-| `🔁` | Recurring (hint in UI) |
+| `🔁` | Recurring — set/clear in the due date panel; quiet row hint; completing in Weave Todo inserts the next occurrence above (Tasks-compatible). Completing in the note editor is still handled by [Tasks](https://github.com/obsidian-tasks-group/obsidian-tasks) when enabled |
 | `🔺⏫🔼🔽⏬` | Priority (highest → lowest) |
 | `#tag` | Tag |
 | `![[image.png]]` / `![alt](…)` | Attachment (not inlined as raw markdown in the list) |
 
-Indent defines parent/child (spaces or tabs; tab ≈ 2 spaces wide). Priority writes strip the previous marker before writing a new one, so markers do not stack.
+Indent defines parent/child (spaces or tabs; tab ≈ 2 spaces wide). Priority writes strip the previous marker before writing a new one, so markers do not stack. Recurrence presets live in the due date panel. Sidebar complete advances `🔁` by inserting the next line above the done task; the editor path still goes through Tasks when that plugin is enabled (two entry points, one note syntax).
 
 ---
 
@@ -449,6 +450,7 @@ Weave Todo 可作为**免费侧边栏任务管理**使用。Weave 系列激活�
 - 数据存在插件 `data.json`（`myDayIds` + `myDayDate`），**跨日自动清空**，每天重新挑。
 - 可从列表移出；空态有引导文案与入口。
 - 适合「今天只盯这几件」，与笔记里的 due 日期互补。
+- **嵌套**：父任务被钉选 / 今日到期时，未完成子任务缩进显示在其下（子任务不会被自动写入钉选）；只钉子任务时不带出父任务，子任务在我的一天里顶层显示；父子同为成员时只渲染一棵树、不重复占行。
 - 解锁高级后可显示系列牌组 / 书卡联动。
 
 ### 2. 建议（Suggested）
@@ -471,7 +473,7 @@ Weave Todo 可作为**免费侧边栏任务管理**使用。Weave 系列激活�
 |------|------|
 | 搜索 | 与工具栏同一套搜索（字段搜索为**高级**） |
 | 日历 | 选日；多密度与负荷点标记细节为**高级** |
-| 任务列表 | 该日 **截止 / 安排 / 创建** 的未完成任务；可按文档分组 |
+| 任务列表 | 该日 **截止 / 安排** 的未完成任务；可按文档分组 |
 | 日记 | 与「看任务 → 写当天」衔接 |
 
 ### 4. 任务列表（Tasks）
@@ -571,7 +573,7 @@ Weave Todo 可作为**免费侧边栏任务管理**使用。Weave 系列激活�
 - [x] 已完成 ✅ 2026-11-26
 ```
 
-支持 `📅⏳➕✅🔁`、优先级 emoji、`#tag`、图片嵌入；缩进决定父子。修改优先级时会先清除旧标记再写入，避免叠标。
+支持 `📅⏳➕✅🔁`、优先级 emoji、`#tag`、图片嵌入；缩进决定父子。修改优先级时会先清除旧标记再写入，避免叠标。`🔁` 可在截止日期面板底部用预设写入/清除，行内以弱图标 + 人话提示展示。在 Weave Todo 侧栏勾选完成时，会按 Tasks 兼容规则在上方插入下一期；在笔记编辑器里勾选仍由 [Tasks](https://github.com/obsidian-tasks-group/obsidian-tasks) 处理（若已启用）。
 
 ---
 

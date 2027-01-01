@@ -40,6 +40,11 @@ import {
 import { registerTodoPremiumFeaturePreviewHost } from "./services/premium/todo-premium-preview-ui";
 import { maybeShowSponsorNicknamePrompt } from "./modals/SponsorNicknamePromptModal";
 import { reconcilePluginLicenses } from "./utils/plugin-license";
+import {
+	bindTaskCompleteSoundEnabled,
+	disposeTaskCompleteSound,
+	warmTaskCompleteSound,
+} from "./ui/task-complete-sound";
 
 export default class TodoPlugin extends Plugin {
 	data: TodoPluginData = createDefaultData(toLocalDateKey());
@@ -52,6 +57,10 @@ export default class TodoPlugin extends Plugin {
 
 	async onload(): Promise<void> {
 		await this.loadPluginData();
+		bindTaskCompleteSoundEnabled(
+			() => this.data.settings.enableTaskCompleteSound === true,
+		);
+		warmTaskCompleteSound();
 		bindRuntimeTranslate((key, vars) => this.t(key, vars));
 		bindLicenseI18n((key, vars) => {
 			try {
@@ -152,7 +161,7 @@ export default class TodoPlugin extends Plugin {
 	}
 
 	onunload(): void {
-		// Views are detached by Obsidian.
+		disposeTaskCompleteSound();
 	}
 
 	t(key: MessageKey, vars?: Record<string, string | number>): string {

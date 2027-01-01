@@ -14,14 +14,17 @@ import {
 	getSuggestionBuckets,
 	getTasksForCalendarDay,
 	groupTasksByPath,
-	sortTasksForList,
 } from "../services/task-queries";
-import { resolveMyDayTasks } from "../services/my-day-membership";
+import {
+	expandMyDayVisibleTasks,
+	resolveMyDayTasks,
+} from "../services/my-day-membership";
 import { filterTasksBySearch } from "../services/task-search";
 import { groupOverdueTasks } from "../services/overdue-buckets";
 import { computeTaskStats } from "../services/task-stats";
 import { openTaskAtLine } from "../navigation/open-task";
 import {
+	canCompleteWithRecurrenceSpawns,
 	deleteTask,
 	indentTask,
 	insertRootTask,
@@ -32,6 +35,7 @@ import {
 	setTaskDue,
 	setTaskPriority,
 } from "../services/task-actions";
+import { formatRecurrenceLabel } from "../services/task-recurrence";
 import { confirmDeleteTask } from "../modals/ConfirmDeleteTaskModal";
 import { renderCalendar } from "../ui/calendar";
 import { createImageUrlResolver, renderTaskRow, type TaskRowLabels } from "../ui/task-row";
@@ -317,6 +321,7 @@ export class TodoSidebarView extends ItemView {
 			task.depth,
 			task.path,
 			task.recurring ? 1 : 0,
+			task.recurrenceRule ?? "",
 			task.images.length,
 		].join(":");
 	}
@@ -349,6 +354,10 @@ export class TodoSidebarView extends ItemView {
 		return tab;
 	}
 
+	private formatRecurrence(rule: string | null): string {
+		return formatRecurrenceLabel(rule, (key, vars) => this.t(key, vars));
+	}
+
 	private duePickerLabels() {
 		return {
 			setDue: this.t("draftSetDue"),
@@ -357,6 +366,15 @@ export class TodoSidebarView extends ItemView {
 			prevMonth: this.t("prevMonth"),
 			nextMonth: this.t("nextMonth"),
 			weekdayLabels: weekdayLabelsSunStart(),
+			recurrenceRepeat: this.t("recurrenceRepeat"),
+			recurrenceNone: this.t("recurrenceNone"),
+			recurrenceDaily: this.t("recurrenceDaily"),
+			recurrenceWeekday: this.t("recurrenceWeekday"),
+			recurrencePresetWeekly: this.t("recurrencePresetWeekly"),
+			recurrencePresetMonthly: this.t("recurrencePresetMonthly"),
+			recurrenceYearly: this.t("recurrenceYearly"),
+			recurrenceWhenDone: this.t("recurrenceWhenDone"),
+			formatRecurrence: (rule: string | null) => this.formatRecurrence(rule),
 		};
 	}
 
@@ -373,6 +391,7 @@ export class TodoSidebarView extends ItemView {
 			collapseChildren: this.t("collapseChildren"),
 			expandChildren: this.t("expandChildren"),
 			recurring: this.t("recurring"),
+			formatRecurrence: (rule) => this.formatRecurrence(rule),
 			createdToday: this.t("createdToday"),
 			hasAttachment: this.t("hasAttachment"),
 			bugIssue: this.t("bugIssue"),
@@ -1113,9 +1132,20 @@ export class TodoSidebarView extends ItemView {
 			const settings = this.plugin.data.settings;
 			const host = this.rootEl;
 			const row = host ? findTaskRowById(host, task.id) : null;
+			const linkOptions = {
+				linkParentChild: settings.parentChildCheckLink,
+				fileTasks: this.plugin.taskIndex.getByPath(task.path),
+			};
+			/* Fail closed before sound/motion when 🔁 cannot advance. */
+			if (
+				!canCompleteWithRecurrenceSpawns(task, completed, linkOptions)
+			) {
+				return;
+			}
 			this.motionLock += 1;
 			try {
-				if (completed && settings.enableTaskCompleteSound !== false) {
+				if (completed) {
+					/* Enable gate is owned by the sound player (settings bind in onload). */
 					playTaskCompleteSound();
 				}
 				if (row) {
@@ -1130,18 +1160,32 @@ export class TodoSidebarView extends ItemView {
 					});
 				}
 				this.plugin.markLocalWrite(task.path);
-				const ok = await setTaskCompleted(this.app, task, completed, {
-					linkParentChild: settings.parentChildCheckLink,
-					fileTasks: this.plugin.taskIndex.getByPath(task.path),
-				});
+				const result = await setTaskCompleted(
+					this.app,
+					task,
+					completed,
+					linkOptions,
+				);
 				this.activateSession();
-				if (!ok) {
+				if (!result.ok) {
 					this.plugin.unmarkLocalWrite(task.path);
+					/* Revert optimistic UI if vault write fails after preflight. */
+					this.invalidateListPaintFingerprints();
+					this.refresh();
 					return;
 				}
-				if (completed) this.plugin.myDay.remove(task.id);
-				await this.plugin.savePluginData();
-				this.activateSession();
+
+				const pinMigrations = completed
+					? result.spawnedInserts.filter((item) =>
+							this.plugin.myDay.has(item.sourceId),
+						)
+					: [];
+				if (completed) {
+					this.plugin.myDay.remove(task.id);
+					for (const item of result.spawnedInserts) {
+						this.plugin.myDay.remove(item.sourceId);
+					}
+				}
 
 				const file = this.app.vault.getAbstractFileByPath(task.path);
 				if (file instanceof TFile) {
@@ -1149,6 +1193,25 @@ export class TodoSidebarView extends ItemView {
 						emit: false,
 					});
 					this.plugin.commitTaskIdRemaps(remaps);
+				}
+
+				if (pinMigrations.length) {
+					const fileTasks = this.plugin.taskIndex.getByPath(task.path);
+					for (const item of pinMigrations) {
+						const nextTask = fileTasks.find(
+							(row) => !row.completed && row.line === item.line,
+						);
+						if (nextTask) this.plugin.myDay.add(nextTask.id);
+					}
+				}
+				await this.plugin.savePluginData();
+				this.activateSession();
+
+				/* Next 🔁 row changes line layout — rebuild instead of check-only patch. */
+				if (result.spawnedNext) {
+					this.invalidateListPaintFingerprints();
+					this.refresh();
+					return;
 				}
 
 				if (host) {
@@ -1206,20 +1269,23 @@ export class TodoSidebarView extends ItemView {
 				window.setTimeout(() => this.refresh(), 220);
 			},
 			onRemoveFromMyDay: (task: ParsedTask) => {
-				const today = toLocalDateKey();
-				/* Due-today items would reappear via auto-merge unless dismissed. */
-				if (task.due === today) {
-					this.plugin.myDay.dismiss(task.id);
-				} else {
-					this.plugin.myDay.remove(task.id);
-				}
+				/*
+				 * Always dismiss: drops pins, hides due-today auto-merge, and hides
+				 * children that only appear via a parent's My Day expansion.
+				 */
+				this.plugin.myDay.dismiss(task.id);
 				void this.plugin.savePluginData();
 				this.refresh();
 			},
 			onAddSubtask: (task: ParsedTask) => {
 				this.openChildDraft(task);
 			},
-			onSetDue: (task: ParsedTask, due: string | null, dueTime: string | null) => {
+			onSetDue: (
+				task: ParsedTask,
+				due: string | null,
+				dueTime: string | null,
+				recurrenceRule: string | null,
+			) => {
 				void (async () => {
 					let nextDueTime = dueTime;
 					if (
@@ -1232,7 +1298,13 @@ export class TodoSidebarView extends ItemView {
 					}
 					this.activateSession();
 					this.plugin.markLocalWrite(task.path);
-					const ok = await setTaskDue(this.app, task, due, nextDueTime);
+					const ok = await setTaskDue(
+						this.app,
+						task,
+						due,
+						nextDueTime,
+						recurrenceRule,
+					);
 					this.activateSession();
 					if (!ok) {
 						this.plugin.unmarkLocalWrite(task.path);
@@ -1318,15 +1390,27 @@ export class TodoSidebarView extends ItemView {
 		};
 	}
 
-	private isTaskInMyDay(task: ParsedTask): boolean {
+	private resolveMyDayMembers(): ParsedTask[] {
 		const today = this.plugin.myDay.getDate();
-		const visible = resolveMyDayTasks(
+		return resolveMyDayTasks(
 			this.plugin.taskIndex.getAll(),
 			today,
 			this.plugin.myDay.getIds(),
 			this.plugin.myDay.getDismissedIds(),
 		);
-		return visible.some((item) => item.id === task.id);
+	}
+
+	/** Membership anchors plus incomplete descendants shown under pinned/due parents. */
+	private resolveMyDayVisible(): ParsedTask[] {
+		return expandMyDayVisibleTasks(
+			this.resolveMyDayMembers(),
+			this.plugin.taskIndex.getAll(),
+			this.plugin.myDay.getDismissedIds(),
+		);
+	}
+
+	private isTaskInMyDay(task: ParsedTask): boolean {
+		return this.resolveMyDayVisible().some((item) => item.id === task.id);
 	}
 
 	private async applyTaskPriority(
@@ -1422,7 +1506,7 @@ export class TodoSidebarView extends ItemView {
 		const taskPart = input.tasks
 			.map(
 				(task) =>
-					`${task.id}:${task.completed ? 1 : 0}:${task.priority ?? ""}:${task.title}:${task.due ?? ""}:${task.dueTime ?? ""}`,
+					`${task.id}:${task.completed ? 1 : 0}:${task.priority ?? ""}:${task.title}:${task.due ?? ""}:${task.dueTime ?? ""}:${task.recurrenceRule ?? ""}`,
 			)
 			.join("|");
 		const deckPart = input.weaveDecks
@@ -1434,12 +1518,15 @@ export class TodoSidebarView extends ItemView {
 					`${book.bookId}:${book.progressPercent}:${book.coverDataUrl ?? ""}:${book.lastReadLabel ?? ""}:${book.title}`,
 			)
 			.join("|");
+		const settings = this.plugin.data.settings;
 		return [
 			input.empty ? "empty" : "content",
 			input.dateKey,
 			input.query,
-			this.plugin.data.settings.listSortByPriority ? "prio1" : "prio0",
-			`pd:${this.plugin.data.settings.priorityDisplayMode}`,
+			settings.listSortByPriority ? "prio1" : "prio0",
+			`pd:${settings.priorityDisplayMode}`,
+			settings.parentChildCheckLink ? "pcl1" : "pcl0",
+			settings.showNestGuideLines ? "guide1" : "guide0",
 			taskPart,
 			deckPart,
 			bookPart,
@@ -1451,17 +1538,21 @@ export class TodoSidebarView extends ItemView {
 		const host = this.myDayHost;
 		const generation = ++this.myDayRefreshGeneration;
 		const today = this.plugin.myDay.getDate();
-		const base = resolveMyDayTasks(
+		const dismissed = this.plugin.myDay.getDismissedIds();
+		const members = resolveMyDayTasks(
 			this.plugin.taskIndex.getAll(),
 			today,
 			this.plugin.myDay.getIds(),
-			this.plugin.myDay.getDismissedIds(),
+			dismissed,
+		);
+		const base = expandMyDayVisibleTasks(
+			members,
+			this.plugin.taskIndex.getAll(),
+			dismissed,
 		);
 		const query = this.getActiveSearchQuery();
 		const searching = query.trim().length > 0;
-		const tasks = sortTasksForList(filterTasksBySearch(base, query), {
-			byPriority: this.plugin.data.settings.listSortByPriority,
-		});
+		const tasks = filterTasksBySearch(base, query);
 
 		const weaveIntegrationsOk = hasTodoPremium(
 			this.app,
@@ -1594,7 +1685,19 @@ export class TodoSidebarView extends ItemView {
 					: scroll;
 			const handlers = this.rowHandlers();
 			const labels = this.rowLabels();
-			for (const task of tasks) renderTaskRow(taskParent, task, "myday", handlers, labels);
+			const settings = this.plugin.data.settings;
+			renderTaskForest({
+				parent: taskParent,
+				tasks,
+				indexById: new Map(tasks.map((task) => [task.id, task])),
+				mode: "myday",
+				handlers,
+				labels,
+				linkParentChild: settings.parentChildCheckLink,
+				showNestGuideLines: settings.showNestGuideLines,
+				sortByPriority: settings.listSortByPriority,
+			});
+			this.bindKeysToHost(taskParent);
 		}
 
 		if (hasBooks) {
@@ -1619,10 +1722,14 @@ export class TodoSidebarView extends ItemView {
 	private refreshSuggest(): void {
 		if (!this.suggestHost) return;
 		const today = toLocalDateKey();
-		const myDayVisible = resolveMyDayTasks(
+		const myDayVisible = expandMyDayVisibleTasks(
+			resolveMyDayTasks(
+				this.plugin.taskIndex.getAll(),
+				today,
+				this.plugin.myDay.getIds(),
+				this.plugin.myDay.getDismissedIds(),
+			),
 			this.plugin.taskIndex.getAll(),
-			today,
-			this.plugin.myDay.getIds(),
 			this.plugin.myDay.getDismissedIds(),
 		);
 		const exclude = new Set(myDayVisible.map((task) => task.id));
