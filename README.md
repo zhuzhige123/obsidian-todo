@@ -10,6 +10,7 @@ Interaction and information architecture are inspired by [Microsoft To Do](https
 - Compatible with common [Tasks](https://github.com/obsidian-tasks-group/obsidian-tasks) emoji markers
 - Min Obsidian: `1.8.7`
 - Part of the **Weave** series; usable alone, and optionally links with **Weave Review** / **Weave Reader**
+- **Free core + premium unlock** via a Weave series activation code (see [License & premium](#license--premium))
 
 <p align="center">
   <img src="docs/images/overview-myday.png" alt="My Day empty state" />
@@ -30,9 +31,24 @@ Interaction and information architecture are inspired by [Microsoft To Do](https
 | Top | **My Day** empty state — daily focus list that resets each day |
 | Middle left | **Day** workspace — calendar + nested tasks for the selected date |
 | Middle right | **Tasks** — vault-wide list with colored tag capsules and parent/child nesting |
-| Bottom | **Stats** — status share, tag ranking, needs attention |
+| Bottom | **Stats** — status share, tag ranking, needs attention *(premium)* |
 
 [中文说明](#weave-todo-中文)
+
+---
+
+## License & premium
+
+Weave Todo runs as a **free sidebar task manager**. A Weave series activation code unlocks Todo premium features (the same series license also covers other Weave products you own).
+
+| Tier | Includes |
+|------|----------|
+| **Free** | Sidebar, My Day, Suggested basics, Day basics, task list, create/edit tasks, due dates, nesting, plain keyword search, priority marks & context menu, complete sound |
+| **Premium** | Stats view, fielded search (`due:` / `tag:` / …), group by tag, Series My Day cards (Review / Reader), attachment hover preview, issue marks, overdue time buckets, advanced calendar, due time (minute precision), task motion |
+
+Activate under **Settings → Weave Todo → License**. The License tab also opens feature comparison and purchase entry. Feature lists for free/premium live under **About**.
+
+Activation validates against Weave license cloud endpoints (with periodic re-check). Task content itself stays in your vault notes; only license status uses the network.
 
 ---
 
@@ -40,7 +56,7 @@ Interaction and information architecture are inspired by [Microsoft To Do](https
 
 **No hard dependency.** Weave Todo works on its own as a sidebar task manager.
 
-With other Weave plugins installed and enabled:
+With other Weave plugins installed and enabled, and **premium unlocked**:
 
 | Companion | In Weave Todo My Day |
 |-----------|----------------------|
@@ -65,9 +81,9 @@ Toolbar (left → right, roughly):
 | Suggested | Smart push (overdue / due today / due soon) |
 | Day | Month calendar + tasks for the selected day |
 | Tasks | All vault tasks (can be hidden) |
-| Stats | Status / tags / overdue attention (can be hidden) |
-| Search | Expand search (supports field prefixes) |
-| More | Calendar density, grouping, tab visibility, etc. |
+| Stats | Status / tags / overdue attention (can be hidden; **premium**) |
+| Search | Expand search (plain text free; field prefixes **premium**) |
+| More | Calendar density, grouping, sort by priority, tab visibility, etc. |
 
 The last tab is remembered. The My Day list refreshes on each calendar day.
 
@@ -81,6 +97,7 @@ The last tab is remembered. The My Day list refreshes on each calendar day.
 - Stored in plugin data (`myDayIds` + `myDayDate`); **clears across days** so you pick again each morning.
 - Items can be removed; empty state includes guidance and an add entry.
 - Complements due dates in notes: “only these few things today.”
+- Optional **Series My Day cards** (Review / Reader) when premium is unlocked.
 
 ### 2. Suggested
 
@@ -88,7 +105,7 @@ The system pushes; you scan and check. Tasks already in My Day are excluded by d
 
 | Bucket | Rule |
 |--------|------|
-| Overdue | Incomplete with due date before today; further time buckets (earlier this week / last week / past month / earlier / older than a year) |
+| Overdue | Incomplete with due date before today; further time buckets (**premium**) |
 | Due today | `📅` equals today |
 | Due soon | Due within about the next 3 days |
 
@@ -100,12 +117,10 @@ A date-driven workspace — not a variant of Suggested.
 
 | Area | Role |
 |------|------|
-| Search | Same fielded search as global search; narrows the day list |
-| Calendar | Pick a day; full month / two rows / one row density |
+| Search | Same search as the toolbar (fielded search **premium**) |
+| Calendar | Pick a day; multi-density and load markers (**premium** for advanced calendar) |
 | Task list | Incomplete tasks **due / scheduled / created** that day; optional group by document |
 | Daily note | Bridge from “see tasks” to “write the day” |
-
-Calendar markers (incomplete tasks) distinguish overdue days, due days, created days, and similar load cues.
 
 ### 4. Tasks
 
@@ -117,11 +132,11 @@ Vault-wide browsing (tab can be turned off in **More**).
 |------|----------|
 | Flat | Forest layout (parent/child indent kept) |
 | By document | Group header: fold + short name without `.md` + count; hover for full path; **no** repeated filename on every row |
-| By tag | Group headers as **colored capsules** (below); untagged in its own group |
+| By tag | Group headers as **colored capsules** (**premium**); untagged in its own group |
 
-Optional: hide completed tasks.
+Optional: hide completed tasks. **More** also toggles **sort by priority** (shared with My Day).
 
-### 5. Stats
+### 5. Stats *(premium)*
 
 Read-only load view (tab can be hidden). With search open, aggregates run on the filtered set.
 
@@ -137,15 +152,18 @@ Read-only load view (tab can be hidden). With search open, aggregates run on the
 
 Single-line layout on a quiet gray base:
 
-`[checkbox] [twist?] title [tag capsules?] [weak date meta] [attachment?] [+ / actions]`
+`[checkbox] [twist?] [priority?] title [tag capsules?] [weak date meta] [attachment?] [+ / actions]`
 
 | Capability | Detail |
 |------------|--------|
 | Open | Click title → open source note and locate the line (brief highlight) |
-| Complete | Checkbox writes back to the note; optional parent–child linking (settings) |
-| Attachments | `![[image]]` / `![](…)` stripped from the title; icon only; hover preview |
+| Complete | Checkbox writes back to the note; optional parent–child linking (settings); optional short complete sound (default on) |
+| Priority | Colored flag or Tasks emoji markers (`🔺⏫🔼🔽⏬`); switch in settings |
+| Context menu | Right-click: set priority, due date/time, add/remove My Day, delete (with nested subtasks; confirm dialog default on) |
+| Attachments | `![[image]]` / `![](…)` stripped from the title; icon only; hover preview (**premium**) |
 | Tag capsules | Same Morandi palette as group headers; UI hides `#`; hover shows full `#tag` |
-| Issue-style | Path names like “待解决问题” / bugs / issues, or tags `#bug` `#issue` `#问题` `#缺陷` → faint warning mark |
+| Issue-style | Path names like “待解决问题” / bugs / issues, or tags `#bug` `#issue` `#问题` `#缺陷` → faint warning mark (**premium**) |
+| Due time | Minute-precision due time when unlocked (**premium**) |
 | `+` | Quiet by default; stronger on row hover. In Tasks: add subtask. In Suggested: add to My Day |
 | My Day | Remove from My Day in supported views |
 
@@ -162,6 +180,7 @@ Parent/child trees come from Markdown **indent** within one file (max 5 levels; 
 | Check linking (default on) | Check parent → all children; uncheck parent → clear children; all children checked → parent on; partial → indeterminate |
 | Independent mode | Turn off “Link parent–child checkboxes” in settings |
 | Guide lines | Optional faint dashed guides; off by default |
+| Task motion | Check animation and auto-collapse after parent complete (**premium**; toggles in settings) |
 
 **Distinction:** tag group headers are containers (no checkbox). Parents and children are both tasks (with checkboxes); indent shows hierarchy.
 
@@ -179,7 +198,12 @@ Parent/child trees come from Markdown **indent** within one file (max 5 levels; 
 
 ## Search
 
-Toolbar search expands a panel. Plain text plus field prefixes (a bare `due:` while typing does not become a text needle).
+Toolbar search expands a panel.
+
+| Mode | Availability | Meaning |
+|------|--------------|---------|
+| Plain text | Free | Filters title / path / tags |
+| Field prefixes | **Premium** | Structured filters below |
 
 | Prefix | Examples | Meaning |
 |--------|----------|---------|
@@ -190,7 +214,7 @@ Toolbar search expands a panel. Plain text plus field prefixes (a bare `due:` wh
 | `path:` | `path:weekly` | Path substring |
 | `priority:` | `priority:high` | Priority enum |
 
-Free text also filters title / path / tags. Search scopes the current list and Stats aggregates.
+A bare `due:` while typing does not become a text needle. Search scopes the current list and Stats aggregates.
 
 ---
 
@@ -213,22 +237,37 @@ Free text also filters title / path / tags. Search scopes the current list and S
 | `#tag` | Tag |
 | `![[image.png]]` / `![alt](…)` | Attachment (not inlined as raw markdown in the list) |
 
-Indent defines parent/child (spaces or tabs; tab ≈ 2 spaces wide).
+Indent defines parent/child (spaces or tabs; tab ≈ 2 spaces wide). Priority writes strip the previous marker before writing a new one, so markers do not stack.
 
 ---
 
 ## Settings
 
-**Settings → Weave Todo**
+**Settings → Weave Todo** has three tabs: **Basic**, **License**, **About**.
+
+### Basic
 
 | Setting | Detail |
 |---------|--------|
 | Language | Follow Obsidian, or fix: zh-CN / zh-TW / English / 日本語 / 한국어 / Русский / Español |
+| Priority display | Colored flags **or** Tasks emoji markers |
 | Link parent–child checkboxes | Default on |
 | Show nest guide lines | Default off |
+| Enable task motion | Check animation (**premium**) |
+| Auto-collapse on parent complete | Requires task motion (**premium**) |
+| Task complete sound | Short sound on check; default on; preview in settings |
+| Confirm before deleting tasks | Default on |
 | Excluded folders | Skip templates, etc.; search-to-add; blocks duplicates and covered subfolders |
 
-Sidebar **More** also toggles calendar density, group-by-document, Stats/Tasks tab visibility, list grouping, hide completed, and related options.
+Sidebar **More** also toggles calendar density, group-by-document / by-tag, sort by priority, Stats/Tasks tab visibility, hide completed, and related options.
+
+### License
+
+Activation form, status card when unlocked, feature comparison, and purchase entry for the Weave series.
+
+### About
+
+Plugin info, free/premium feature lists, community links (website, QQ groups, feedback, author platforms).
 
 ---
 
@@ -236,9 +275,10 @@ Sidebar **More** also toggles calendar density, group-by-document, Stats/Tasks t
 
 | Data | Where |
 |------|--------|
-| Settings, My Day, last tab | Plugin `loadData` / `saveData` |
+| Settings, My Day, last tab, local license cache | Plugin `loadData` / `saveData` |
 | Task text & checkbox state | **Note Markdown** (source of truth) |
 | Task index | In-memory; incremental on create / modify / delete / rename |
+| License validation | Weave license cloud (activate / periodic re-check); not used for task content |
 
 Changing excluded folders triggers a notice and a rescan.
 
@@ -297,18 +337,19 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 
 1. **Sidebar-sized, not a mini dashboard** — tabs can hide; density stays restrained.
 2. **Suggested = push; Day = by date; My Day = hand-picked** — three “today” meanings, not three duplicate lists.
-3. **Hierarchy via whitespace, gray, weight**; color only accents tags.
+3. **Hierarchy via whitespace, gray, weight**; color only accents tags and priority marks.
 4. **Tasks-compatible syntax** without forcing a migration.
-5. **Compliance**: vault / plugin data only; no private Node APIs; CSS aimed at community review.
+5. **Free core stays useful alone**; premium deepens scanning, calendar, and series links.
+6. **Compliance**: task data stays in the vault / plugin data; license activation uses Weave cloud endpoints only for entitlement—no private Node APIs; CSS aimed at community review.
 
 ---
 
 ## Repository
 
 - GitHub: https://github.com/zhuzhige123/obsidian-todo  
+- Website: https://obsidian-weave.xyz/#series  
 - Author: **Rabbit (zhuzhige)** · https://github.com/zhuzhige123  
 
----
 ---
 
 # Weave Todo（中文）
@@ -321,6 +362,7 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 - 兼容：[Tasks](https://github.com/obsidian-tasks-group/obsidian-tasks) 常用 emoji 语法
 - 最低 Obsidian：`1.8.7`
 - 属于 **Weave** 系列；可单独使用，也可与 **Weave Review** / **Weave Reader** 联动
+- **免费核心 + 高级解锁**：可用 Weave 系列激活码解锁高级功能（见 [授权与高级功能](#授权与高级功能)）
 
 <p align="center">
   <img src="docs/images/overview-myday.png" alt="我的一天空态" />
@@ -341,9 +383,24 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 | 上 | **我的一天** 空态 — 每日刷新的手选专注列表 |
 | 中左 | **日工作台** — 月历 + 当日嵌套任务 |
 | 中右 | **任务列表** — 全库列表、多彩标签胶囊与父子嵌套 |
-| 下 | **统计** — 状态占比、标签排行、需要关注 |
+| 下 | **统计** — 状态占比、标签排行、需要关注（*高级*） |
 
 [Back to English](#weave-todo)
+
+---
+
+## 授权与高级功能
+
+Weave Todo 可作为**免费侧边栏任务管理**使用。Weave 系列激活码可解锁 Todo 高级功能（同一系列授权也覆盖你已拥有的其它 Weave 产品）。
+
+| 层级 | 包含 |
+|------|------|
+| **免费** | 侧栏、我的一天、建议基础、按日浏览基础、任务列表、新建/编辑任务、截止日期、嵌套、普通关键字搜索、优先级标记与右键菜单、完成提示音 |
+| **高级** | 统计页、字段搜索（`due:` / `tag:` 等）、按标签分组、系列「我的一天」联动（Review / Reader）、附图悬停预览、问题项警示、逾期时间桶、日历进阶、精确截止时间、任务动效 |
+
+在 **设置 → Weave Todo → 授权** 中激活。授权页提供功能对比与购买入口；免费/高级清单也在「关于」中列出。
+
+激活会访问 Weave 许可证云端（并定期复检）。**任务正文始终只存在于库内笔记**；联网仅用于授权状态。
 
 ---
 
@@ -351,7 +408,7 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 
 **无硬依赖。** Weave Todo 可单独作为侧边栏任务管理使用。
 
-若已安装并启用其它 Weave 插件：
+若已安装并启用其它 Weave 插件，且**已解锁高级功能**：
 
 | 配套插件 | 在 Weave Todo「我的一天」中 |
 |----------|---------------------------|
@@ -376,9 +433,9 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 | 建议 | 智能推送（逾期 / 今日 / 即将到期） |
 | 日工作台 | 月历 + 按日任务 |
 | 任务列表 | 全库任务（可隐藏） |
-| 统计 | 状态 / 标签 / 逾期关注（可隐藏） |
-| 搜索 | 展开搜索条（支持字段前缀） |
-| 更多 | 日历密度、分组、页签显隐等 |
+| 统计 | 状态 / 标签 / 逾期关注（可隐藏；**高级**） |
+| 搜索 | 展开搜索条（普通搜索免费；字段前缀为**高级**） |
+| 更多 | 日历密度、分组、按优先级排序、页签显隐等 |
 
 上次打开的页签会记住；「我的一天」列表按自然日刷新。
 
@@ -392,6 +449,7 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 - 数据存在插件 `data.json`（`myDayIds` + `myDayDate`），**跨日自动清空**，每天重新挑。
 - 可从列表移出；空态有引导文案与入口。
 - 适合「今天只盯这几件」，与笔记里的 due 日期互补。
+- 解锁高级后可显示系列牌组 / 书卡联动。
 
 ### 2. 建议（Suggested）
 
@@ -399,7 +457,7 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 
 | 分组 | 规则 |
 |------|------|
-| 逾期 | 未完成且截止日期早于今天；再按时间桶细分（本周更早 / 上周 / 近月 / 更早 / 一年以上） |
+| 逾期 | 未完成且截止日期早于今天；再按时间桶细分（**高级**） |
 | 今日截止 | `📅` 等于今天 |
 | 即将截止 | 未来约 3 天内到期 |
 
@@ -411,12 +469,10 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 
 | 区域 | 作用 |
 |------|------|
-| 搜索 | 与全局搜索同一套语法，可缩小当日列表 |
-| 日历 | 选日；完整月历 / 双行 / 单行三种密度 |
+| 搜索 | 与工具栏同一套搜索（字段搜索为**高级**） |
+| 日历 | 选日；多密度与负荷点标记细节为**高级** |
 | 任务列表 | 该日 **截止 / 安排 / 创建** 的未完成任务；可按文档分组 |
 | 日记 | 与「看任务 → 写当天」衔接 |
-
-日历点标记用于区分逾期日、有 due、有创建日等负荷。
 
 ### 4. 任务列表（Tasks）
 
@@ -426,11 +482,11 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 |------|------|
 | 不分组 | 扁平森林（仍保留父子缩进） |
 | 按文档 | 分组头：折叠 + 去 `.md` 短名 + 数量；hover 看完整路径；组内不再重复文件名 |
-| 按标签 | 分组头为**多彩胶囊**；无标签单独一组 |
+| 按标签 | 分组头为**多彩胶囊**（**高级**）；无标签单独一组 |
 
-还可选择隐藏已完成任务。
+还可选择隐藏已完成任务。「更多」中可开关**按优先级排序**（与「我的一天」共用）。
 
-### 5. 统计（Stats）
+### 5. 统计（Stats）*（高级）*
 
 只读负荷视图（可关闭页签）；搜索开启时先按搜索结果再聚合。
 
@@ -444,16 +500,20 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 
 ## 任务行与交互
 
-统一单行：`[复选框] [折叠箭头?] 标题 [多彩标签胶囊?] [日期等弱元信息] [附图?] [+ / 操作]`
+统一单行：`[复选框] [折叠箭头?] [优先级?] 标题 [多彩标签胶囊?] [日期等弱元信息] [附图?] [+ / 操作]`
 
 | 能力 | 说明 |
 |------|------|
 | 打开 | 点击标题 → 打开源笔记并定位（短暂高亮） |
-| 完成 | 勾选回写笔记；可与父子联动 |
-| 附图 | 剥离 `![[…]]` / `![](…)`，只留图标；hover 预览 |
+| 完成 | 勾选回写笔记；可与父子联动；可选短提示音（默认开） |
+| 优先级 | 彩色旗帜或 Tasks 原生标记（`🔺⏫🔼🔽⏬`）；在设置中切换 |
+| 右键菜单 | 设置优先级、日期时间、加入/移出「我的一天」、删除（含子任务；默认确认弹窗） |
+| 附图 | 剥离 `![[…]]` / `![](…)`，只留图标；悬停预览为**高级** |
 | 标签胶囊 | 莫兰迪色板；界面隐藏 `#`，hover 看完整标签 |
-| 问题项 | 路径或 `#bug` / `#issue` / `#问题` / `#缺陷` → 浅灰警示 |
+| 问题项 | 路径或 `#bug` / `#issue` / `#问题` / `#缺陷` → 浅灰警示（**高级**） |
+| 精确截止时间 | 可到分钟（**高级**） |
 | `+` | 默认低对比；列表新增子任务，建议加入我的一天 |
+| 我的一天 | 在支持的视图中可移出「我的一天」 |
 
 ---
 
@@ -468,6 +528,7 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 | 勾选联动（默认开） | 父级联子；子回写父（含半选） |
 | 独立模式 | 设置中关闭联动 |
 | 引导线 | 可选虚线；默认关 |
+| 任务动效 | 勾选动效与父任务完成后自动折叠（**高级**；设置中开关） |
 
 标签分组头是分类容器（无复选框）；父/子都是任务，靠缩进表达从属。
 
@@ -483,6 +544,11 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 ---
 
 ## 搜索
+
+| 模式 | 可用性 | 含义 |
+|------|--------|------|
+| 普通文本 | 免费 | 过滤标题 / 路径 / 标签 |
+| 字段前缀 | **高级** | 下方结构化过滤 |
 
 | 前缀 | 示例 | 含义 |
 |------|------|------|
@@ -505,14 +571,37 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 - [x] 已完成 ✅ 2026-11-26
 ```
 
-支持 `📅⏳➕✅🔁`、优先级 emoji、`#tag`、图片嵌入；缩进决定父子。
+支持 `📅⏳➕✅🔁`、优先级 emoji、`#tag`、图片嵌入；缩进决定父子。修改优先级时会先清除旧标记再写入，避免叠标。
 
 ---
 
 ## 设置
 
-**设置 → Weave Todo**：界面语言、父子勾选联动、嵌套引导线、排除文件夹。  
-侧栏「更多」还可切换日历密度、分组、页签显隐、隐藏已完成等。
+**设置 → Weave Todo** 含三个页签：**基础**、**授权**、**关于**。
+
+### 基础
+
+| 设置项 | 说明 |
+|--------|------|
+| 界面语言 | 跟随 Obsidian，或固定：简中 / 繁中 / English / 日本語 / 한국어 / Русский / Español |
+| 优先级显示 | 彩色旗帜 **或** Tasks 原生标记 |
+| 父子勾选联动 | 默认开 |
+| 嵌套引导线 | 默认关 |
+| 启用任务动效 | 勾选动画（**高级**） |
+| 父任务完成后自动折叠 | 需开启任务动效（**高级**） |
+| 任务完成音效 | 勾选短提示音；默认开；设置内可预览 |
+| 删除任务前确认 | 默认开 |
+| 排除文件夹 | 跳过模板等；可搜索添加 |
+
+侧栏「更多」还可切换日历密度、分组、按优先级排序、页签显隐、隐藏已完成等。
+
+### 授权
+
+激活表单、已激活状态卡、功能对比与系列购买入口。
+
+### 关于
+
+插件信息、免费/高级功能清单、社群与反馈入口（官网、QQ 群、作者平台等）。
 
 ---
 
@@ -520,9 +609,10 @@ Not copied: wide multi-pane layouts, stacked white cards, Outlook-deep planning.
 
 | 内容 | 位置 |
 |------|------|
-| 设置、我的一天、上次页签 | 插件 `loadData` / `saveData` |
+| 设置、我的一天、上次页签、本地授权缓存 | 插件 `loadData` / `saveData` |
 | 任务正文与勾选 | **笔记 Markdown**（真源） |
 | 任务索引 | 内存；监听增删改重命名增量刷新 |
+| 授权验证 | Weave 许可证云端（激活 / 定期复检）；不用于任务内容 |
 
 ---
 
@@ -565,13 +655,15 @@ npm run verify:obsidian-community
 
 1. 侧栏够用、不做迷你仪表盘  
 2. 建议 = 推送；日工作台 = 按日；我的一天 = 手选  
-3. 留白 / 灰度 / 字重建层级；彩色只点缀标签  
+3. 留白 / 灰度 / 字重建层级；彩色只点缀标签与优先级  
 4. 兼容 Tasks，不强制迁移  
-5. 数据走 vault / 插件 data；合规社区审查习惯  
+5. 免费核心可独立使用；高级加深扫描、日历与系列联动  
+6. 任务数据走 vault / 插件 data；授权激活才走 Weave 云端；合规社区审查习惯  
 
 ---
 
 ## 仓库
 
 - GitHub：https://github.com/zhuzhige123/obsidian-todo  
+- 官网：https://obsidian-weave.xyz/#series  
 - 作者：**Rabbit (zhuzhige)** · https://github.com/zhuzhige123  
