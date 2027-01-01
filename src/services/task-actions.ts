@@ -4,8 +4,10 @@ import { TASK_MAX_DEPTH } from "../constants";
 import type { ParsedTask } from "../types";
 import type { MessageKey } from "../i18n";
 import { rt } from "../i18n/runtime-t";
+import type { TaskPriority } from "../types";
 import {
 	applyDueToTaskLine,
+	applyPriorityToTaskLine,
 	buildTaskMarkdownLine,
 	childIndentPrefix,
 	lineIndentPrefix,
@@ -247,6 +249,74 @@ export async function setTaskDue(
 		console.error(error);
 		notice("noticeDueFailed");
 		return false;
+	}
+}
+
+/** Replace Tasks priority emoji on an existing task line (strip-then-write). */
+export async function setTaskPriority(
+	app: App,
+	task: ParsedTask,
+	priority: TaskPriority,
+): Promise<boolean> {
+	const abstract = app.vault.getAbstractFileByPath(task.path);
+	if (!(abstract instanceof TFile)) {
+		notice("noticeFileMissing");
+		return false;
+	}
+	try {
+		await app.vault.process(abstract, (content) => {
+			const lines = content.split(/\r?\n/);
+			if (task.line < 0 || task.line >= lines.length) return content;
+			lines[task.line] = applyPriorityToTaskLine(lines[task.line] ?? "", priority);
+			return lines.join("\n");
+		});
+		return true;
+	} catch (error) {
+		console.error(error);
+		notice("noticePriorityFailed");
+		return false;
+	}
+}
+
+/**
+ * Delete a task line and its nested descendants from the note.
+ * Returns deleted task ids (self + descendants) on success.
+ */
+export async function deleteTask(
+	app: App,
+	task: ParsedTask,
+	fileTasks: ParsedTask[],
+): Promise<string[] | null> {
+	const abstract = app.vault.getAbstractFileByPath(task.path);
+	if (!(abstract instanceof TFile)) {
+		notice("noticeFileMissing");
+		return null;
+	}
+	const byId = new Map(fileTasks.map((t) => [t.id, t]));
+	const deletedIds = [task.id, ...collectDescendantIds(task, byId)];
+	const linesToDelete = new Set<number>();
+	for (const id of deletedIds) {
+		const node = byId.get(id);
+		if (node && node.line >= 0) linesToDelete.add(node.line);
+	}
+	if (!linesToDelete.size) {
+		notice("noticeDeleteFailed");
+		return null;
+	}
+	try {
+		await app.vault.process(abstract, (content) => {
+			const lines = content.split(/\r?\n/);
+			const ordered = [...linesToDelete].sort((a, b) => b - a);
+			for (const line of ordered) {
+				if (line >= 0 && line < lines.length) lines.splice(line, 1);
+			}
+			return lines.join("\n");
+		});
+		return deletedIds;
+	} catch (error) {
+		console.error(error);
+		notice("noticeDeleteFailed");
+		return null;
 	}
 }
 

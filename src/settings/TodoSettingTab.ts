@@ -8,12 +8,19 @@ import {
 } from "../ui/folder-suggest";
 import { applyObsidianTooltip } from "../utils/obsidian-tooltip";
 import { renderAboutSettings } from "./todo-settings-about";
+import { renderLicenseSettings } from "./todo-settings-license";
 import {
 	createPlainTabBar,
 	createSettingsPanel,
 	createSettingsRoot,
 	type TodoSettingsTabId,
 } from "./todo-settings-chrome";
+import {
+	hasTodoPremium,
+	PREMIUM_FEATURES,
+	requireTodoPremium,
+} from "../services/premium/todo-premium-access";
+import { playTaskCompleteSound } from "../ui/task-complete-sound";
 
 export class TodoSettingTab extends PluginSettingTab {
 	plugin: TodoPlugin;
@@ -46,6 +53,7 @@ export class TodoSettingTab extends PluginSettingTab {
 		createPlainTabBar(root, {
 			tabs: [
 				{ id: "basic", label: t("settingsTabBasic") },
+				{ id: "license", label: t("settingsTabLicense") },
 				{ id: "about", label: t("settingsTabAbout") },
 			],
 			activeId: this.activeTab,
@@ -58,6 +66,10 @@ export class TodoSettingTab extends PluginSettingTab {
 		const content = root.createDiv({ cls: "todo-settings-tab-panel" });
 		if (this.activeTab === "about") {
 			renderAboutSettings(content, this.plugin);
+			return;
+		}
+		if (this.activeTab === "license") {
+			renderLicenseSettings(content, this.plugin);
 			return;
 		}
 		this.renderBasicSettings(content);
@@ -88,6 +100,20 @@ export class TodoSettingTab extends PluginSettingTab {
 					this.renderSettings();
 				});
 			});
+		new Setting(interfacePanel.host)
+			.setName(t("settingsPriorityDisplay"))
+			.setDesc(t("settingsPriorityDisplayDesc"))
+			.addDropdown((dropdown) => {
+				dropdown.addOption("flag", t("settingsPriorityDisplayFlag"));
+				dropdown.addOption("tasks", t("settingsPriorityDisplayTasks"));
+				dropdown.setValue(settings.priorityDisplayMode);
+				dropdown.onChange(async (value) => {
+					settings.priorityDisplayMode =
+						value === "tasks" ? "tasks" : "flag";
+					await this.plugin.savePluginData();
+					this.plugin.refreshOpenViews();
+				});
+			});
 
 		const nestPanel = createSettingsPanel(root, {
 			title: t("settingsNestHeading"),
@@ -115,12 +141,24 @@ export class TodoSettingTab extends PluginSettingTab {
 					this.plugin.refreshOpenViews();
 				});
 			});
+		const motionUnlocked = hasTodoPremium(
+			this.app,
+			PREMIUM_FEATURES.TASK_MOTION,
+		);
 		new Setting(nestPanel.host)
-			.setName(t("settingsEnableTaskMotion"))
+			.setName(
+				motionUnlocked
+					? t("settingsEnableTaskMotion")
+					: `${t("settingsEnableTaskMotion")} (${t("premiumLockedHint")})`,
+			)
 			.setDesc(t("settingsEnableTaskMotionDesc"))
 			.addToggle((toggle) => {
-				toggle.setValue(settings.enableTaskMotion);
+				toggle.setValue(motionUnlocked && settings.enableTaskMotion);
 				toggle.onChange(async (value) => {
+					if (value && !requireTodoPremium(this.app, PREMIUM_FEATURES.TASK_MOTION)) {
+						this.renderSettings();
+						return;
+					}
 					settings.enableTaskMotion = value;
 					await this.plugin.savePluginData();
 					this.plugin.refreshOpenViews();
@@ -131,10 +169,43 @@ export class TodoSettingTab extends PluginSettingTab {
 			.setName(t("settingsAutoCollapseOnParentComplete"))
 			.setDesc(t("settingsAutoCollapseOnParentCompleteDesc"))
 			.addToggle((toggle) => {
-				toggle.setValue(settings.autoCollapseOnParentComplete);
-				toggle.setDisabled(!settings.enableTaskMotion);
+				toggle.setValue(
+					motionUnlocked && settings.autoCollapseOnParentComplete,
+				);
+				toggle.setDisabled(!motionUnlocked || !settings.enableTaskMotion);
 				toggle.onChange(async (value) => {
+					if (!requireTodoPremium(this.app, PREMIUM_FEATURES.TASK_MOTION)) {
+						this.renderSettings();
+						return;
+					}
 					settings.autoCollapseOnParentComplete = value;
+					await this.plugin.savePluginData();
+				});
+			});
+		new Setting(nestPanel.host)
+			.setName(t("settingsEnableTaskCompleteSound"))
+			.setDesc(t("settingsEnableTaskCompleteSoundDesc"))
+			.addToggle((toggle) => {
+				toggle.setValue(settings.enableTaskCompleteSound !== false);
+				toggle.onChange(async (value) => {
+					settings.enableTaskCompleteSound = value;
+					await this.plugin.savePluginData();
+				});
+			})
+			.addExtraButton((btn) => {
+				btn.setIcon("play")
+					.setTooltip(t("settingsTaskCompleteSoundPreview"))
+					.onClick(() => {
+						playTaskCompleteSound();
+					});
+			});
+		new Setting(nestPanel.host)
+			.setName(t("settingsConfirmDeleteTask"))
+			.setDesc(t("settingsConfirmDeleteTaskDesc"))
+			.addToggle((toggle) => {
+				toggle.setValue(settings.confirmDeleteTask !== false);
+				toggle.onChange(async (value) => {
+					settings.confirmDeleteTask = value;
 					await this.plugin.savePluginData();
 				});
 			});

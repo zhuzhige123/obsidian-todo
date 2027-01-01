@@ -1,8 +1,23 @@
 /** Weave series website (series intro). */
 export const WEAVE_WEBSITE_URL = "https://obsidian-weave.xyz/#series";
 
-/** Weave series website (pricing). */
-export const WEAVE_WEBSITE_PRICING_URL = "https://obsidian-weave.xyz/#pricing";
+/** Permanent Weave license purchase page (ldxp, WeChat / Alipay). */
+export const LIFETIME_LICENSE_PURCHASE_URL = "https://pay.ldxp.cn/shop/4IRQ543S";
+
+/** International checkout for Weave Reader (Waffo). */
+export const LIFETIME_LICENSE_PAYPAL_READER_PURCHASE_URL =
+	"https://pancake.waffo.ai/store/obsidian-weave-z0o9emwu/product/PROD_1kbSye1i2mi2RjUpfmRhag?type=onetime&currency=USD";
+
+/** International checkout for Weave Incremental Reading (Waffo). */
+export const LIFETIME_LICENSE_PAYPAL_IR_PURCHASE_URL =
+	"https://pancake.waffo.ai/store/obsidian-weave-z0o9emwu/product/PROD_2PjmCneKUKHUf7k2n92eFc?type=onetime&currency=USD";
+
+/** International checkout for Weave series bundle (Waffo). */
+export const WEAVE_SERIES_PAYPAL_PURCHASE_URL =
+	"https://pancake.waffo.ai/store/obsidian-weave-z0o9emwu/product/PROD_0VsgIaepp0QoBwAlvca5nO?type=onetime&currency=USD";
+
+/** Developer support email (purchase / community redeem). */
+export const WEAVE_SUPPORT_EMAIL = "tutaoyuan8@outlook.com";
 
 /** Weave series QQ public group. */
 export const WEAVE_QQ_PUBLIC_GROUP_URL = "https://qm.qq.com/q/4IawClcfjq";

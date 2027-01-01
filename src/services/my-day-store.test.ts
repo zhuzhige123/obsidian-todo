@@ -4,25 +4,45 @@ import type { TodoPluginData } from "../types";
 import { toLocalDateKey } from "../utils/dates";
 import { MyDayStore } from "./my-day-store";
 
-function data(today: string, ids: string[] = []): TodoPluginData {
+function data(
+	today: string,
+	ids: string[] = [],
+	dismissed: string[] = [],
+): TodoPluginData {
 	return {
 		settings: {} as TodoPluginData["settings"],
 		myDayDate: today,
 		myDayIds: [...ids],
+		myDayDismissedIds: [...dismissed],
 		lastTab: "suggest",
+		localKv: {},
 	};
 }
 
 describe("MyDayStore", () => {
 	it("ensureToday clears ids and reports change on day roll", () => {
 		const today = toLocalDateKey();
-		const payload = data(today, ["a", "b"]);
+		const payload = data(today, ["a", "b"], ["gone"]);
 		const store = new MyDayStore(payload);
 		assert.equal(store.ensureToday(today), false);
 		assert.deepEqual(payload.myDayIds, ["a", "b"]);
+		assert.deepEqual(payload.myDayDismissedIds, ["gone"]);
 		assert.equal(store.ensureToday("2099-06-01"), true);
 		assert.equal(payload.myDayDate, "2099-06-01");
 		assert.deepEqual(payload.myDayIds, []);
+		assert.deepEqual(payload.myDayDismissedIds, []);
+	});
+
+	it("dismiss removes pin and records same-day hide", () => {
+		const today = toLocalDateKey();
+		const payload = data(today, ["due"]);
+		const store = new MyDayStore(payload);
+		assert.equal(store.dismiss("due"), true);
+		assert.deepEqual(payload.myDayIds, []);
+		assert.deepEqual(payload.myDayDismissedIds, ["due"]);
+		assert.equal(store.add("due"), true);
+		assert.deepEqual(payload.myDayIds, ["due"]);
+		assert.deepEqual(payload.myDayDismissedIds, []);
 	});
 
 	it("pruneMissing drops missing ids and reports change", () => {

@@ -8,7 +8,7 @@ import {
 	markAutoCollapsedByCheck,
 } from "./task-session";
 
-export { findTaskRowById } from "./task-dom";
+export { findTaskRowById, findTaskRowByRemapIds } from "./task-dom";
 
 /** Shared ease-out motion timings (ms). */
 export const MOTION = {

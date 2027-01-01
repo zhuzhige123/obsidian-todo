@@ -53,6 +53,7 @@ export interface TaskGroupOptions {
 	linkParentChild?: boolean;
 	showNestGuideLines?: boolean;
 	draftHandlers?: TaskForestDraftHandlers;
+	sortByPriority?: boolean;
 	/** Target note path for “add root task” in this group. */
 	rootTaskPath?: string;
 	addRootLabel?: string;
@@ -190,6 +191,7 @@ export function renderTaskGroup(parent: HTMLElement, options: TaskGroupOptions):
 		showNestGuideLines: options.showNestGuideLines === true,
 		draftHandlers: options.draftHandlers,
 		groupKey: collapseKey,
+		sortByPriority: options.sortByPriority === true,
 	});
 
 	toggle.addEventListener("click", (event) => {

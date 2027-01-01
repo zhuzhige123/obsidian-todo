@@ -1,13 +1,18 @@
 import { TFile, setIcon, type App } from "obsidian";
 import { getTaskVisualKind } from "../services/task-kind";
 import { TASK_BRANCH_PAD_PX, TASK_ROW_PAD_LEFT_PX } from "../constants";
-import type { ParsedTask } from "../types";
+import type { ParsedTask, PriorityDisplayMode, TaskPriority } from "../types";
+import { markerForPriority } from "../services/task-parser";
 import { formatShortDate, isOverdue, toLocalDateKey } from "../utils/dates";
 import { shortNoteLabel, tagChipLabel } from "../utils/note-path";
 import {
 	renderDueControl,
 	type DateTimePickerLabels,
 } from "./date-time-picker";
+import {
+	showTaskContextMenu,
+	type TaskContextMenuLabels,
+} from "./task-context-menu";
 import { applyObsidianTooltip } from "../utils/obsidian-tooltip";
 import { el } from "./dom";
 import { renderTagChip } from "./tag-chip";
@@ -27,8 +32,45 @@ export interface TaskRowHandlers {
 		due: string | null,
 		dueTime: string | null,
 	) => void;
+	/** Replace Tasks priority emoji on an existing task. */
+	onSetPriority?: (task: ParsedTask, priority: TaskPriority) => void;
+	/** Delete task (+ nested children) from the note. */
+	onDelete?: (task: ParsedTask) => void;
+	/** Whether the task is currently in My Day (for context menu). */
+	isInMyDay?: (task: ParsedTask) => boolean;
+	/** Context-menu copy for priority / delete / due. */
+	contextMenuLabels?: TaskContextMenuLabels;
+	/** Obsidian app for Menu positioning (context menu). */
+	contextMenuApp?: App;
+	/** Row priority mark style; omit / null priority → no mark. */
+	priorityDisplayMode?: PriorityDisplayMode;
 	/** Resolve vault image path for hover preview (list attachments). */
 	resolveImageUrl?: (link: string, sourcePath: string) => string | null;
+	/**
+	 * Live index lookup by id. Required so row actions stay correct after
+	 * fingerprint remaps that update `data-id` without re-rendering the row.
+	 */
+	getTaskById?: (id: string) => ParsedTask | undefined;
+	/** Premium: hover attachment preview. */
+	allowAttachmentPreview?: boolean;
+	/** Premium: bug/issue warning mark. */
+	allowIssueMarks?: boolean;
+	/** Premium: due time (HH:mm). Date-only stays free. */
+	allowDueTime?: boolean;
+	/** Called when a locked premium affordance is used. */
+	onPremiumRequired?: (featureId: string) => void;
+}
+
+/** Prefer the index task for the row's current `data-id` (post-remap safe). */
+function resolveLiveTask(
+	row: HTMLElement,
+	fallback: ParsedTask,
+	getTaskById?: (id: string) => ParsedTask | undefined,
+): ParsedTask {
+	if (!getTaskById) return fallback;
+	const id = row.getAttribute("data-id");
+	if (!id) return fallback;
+	return getTaskById(id) ?? fallback;
 }
 
 export type TaskRowMode = "suggest" | "myday" | "day" | "list";
@@ -49,6 +91,8 @@ export interface TaskRowLabels {
 	hasAttachment: string;
 	bugIssue: string;
 	duePicker: DateTimePickerLabels;
+	/** Tooltip / aria for the row priority mark. */
+	priorityLabel: (priority: Exclude<TaskPriority, null>) => string;
 }
 
 export interface TaskRowNestOptions {
@@ -104,6 +148,20 @@ const DEFAULT_LABELS: TaskRowLabels = {
 	hasAttachment: "附图",
 	bugIssue: "待解决问题",
 	duePicker: DEFAULT_DUE_PICKER,
+	priorityLabel: (priority) => {
+		switch (priority) {
+			case "highest":
+				return "最高优先级";
+			case "high":
+				return "高优先级";
+			case "medium":
+				return "中优先级";
+			case "low":
+				return "低优先级";
+			case "lowest":
+				return "最低优先级";
+		}
+	},
 };
 
 let activeImagePreview: HTMLElement | null = null;
@@ -221,7 +279,8 @@ export function renderTaskRow(
 		event.stopPropagation();
 		/* Read live DOM — local check patches update classes without re-binding. */
 		const currentlyOn = check.classList.contains("is-on");
-		handlers.onToggleComplete(task, !currentlyOn);
+		const live = resolveLiveTask(row, task, handlers.getTaskById);
+		handlers.onToggleComplete(live, !currentlyOn);
 	});
 
 	if (hasChildren && nest) {
@@ -238,7 +297,8 @@ export function renderTaskRow(
 		twist.addEventListener("click", (event) => {
 			event.preventDefault();
 			event.stopPropagation();
-			nest.onToggleCollapse(task, !nest.collapsed);
+			const live = resolveLiveTask(row, task, handlers.getTaskById);
+			nest.onToggleCollapse(live, !nest.collapsed);
 		});
 	} else {
 		el("span", {
@@ -248,15 +308,20 @@ export function renderTaskRow(
 		});
 	}
 
-	const main = el("button", {
+	/* div[role=button]: avoid Obsidian global button chrome on the title hit target. */
+	const main = el("div", {
 		cls: "todo-task__main",
 		parent: row,
-		attr: { type: "button", "aria-label": labels.openTask(task.title) },
+		attr: {
+			role: "button",
+			tabindex: "0",
+			"aria-label": labels.openTask(task.title),
+		},
 	});
 
 	const titleRow = el("span", { cls: "todo-task__title-row", parent: main });
 	el("span", { cls: "todo-task__title", text: task.title, parent: titleRow });
-	if (kind === "bug") {
+	if (kind === "bug" && handlers.allowIssueMarks !== false) {
 		const bug = el("span", {
 			cls: "todo-task__bug",
 			parent: titleRow,
@@ -276,19 +341,34 @@ export function renderTaskRow(
 	}
 
 	const chips = el("span", { cls: "todo-task__chips", parent: row });
+	/* Priority sits immediately left of the due calendar control. */
+	if (task.priority) {
+		appendPriorityMark(
+			chips,
+			task.priority,
+			handlers.priorityDisplayMode ?? "flag",
+			labels,
+		);
+	}
 
 	const dueKey = task.due;
 	const overdue = isOverdue(dueKey, today, checkState === "checked");
 	renderDueControl({
 		parent: chips,
-		value: { due: dueKey, dueTime: task.dueTime },
+		value: {
+			due: dueKey,
+			dueTime: handlers.allowDueTime === false ? null : task.dueTime,
+		},
 		labels: labels.duePicker,
 		cls: [
 			"todo-due-ctl--row",
 			dueKey ? (overdue ? "is-overdue" : "is-soon") : "",
 		],
+		allowDueTime: handlers.allowDueTime !== false,
+		onPremiumRequired: handlers.onPremiumRequired,
 		onChange: (next) => {
-			handlers.onSetDue?.(task, next.due, next.dueTime);
+			const live = resolveLiveTask(row, task, handlers.getTaskById);
+			handlers.onSetDue?.(live, next.due, next.dueTime);
 		},
 	});
 
@@ -333,9 +413,14 @@ export function renderTaskRow(
 			event.stopPropagation();
 		});
 		imgBtn.addEventListener("mouseenter", () => {
-			const first = task.images[0];
+			if (handlers.allowAttachmentPreview === false) {
+				handlers.onPremiumRequired?.("attachment-preview");
+				return;
+			}
+			const live = resolveLiveTask(row, task, handlers.getTaskById);
+			const first = live.images[0];
 			if (!first || !handlers.resolveImageUrl) return;
-			const url = handlers.resolveImageUrl(first, task.path);
+			const url = handlers.resolveImageUrl(first, live.path);
 			if (url) showImagePreview(imgBtn, url);
 		});
 		imgBtn.addEventListener("mouseleave", () => dismissImagePreview());
@@ -350,22 +435,59 @@ export function renderTaskRow(
 		applyObsidianTooltip(source, task.path);
 	}
 
-	main.addEventListener("click", (event) => {
+	const activateMain = (event: Event): void => {
 		event.preventDefault();
-		handlers.onSelect?.(task);
-		handlers.onOpen(task);
+		const live = resolveLiveTask(row, task, handlers.getTaskById);
+		handlers.onSelect?.(live);
+		handlers.onOpen(live);
+	};
+	main.addEventListener("click", activateMain);
+	main.addEventListener("keydown", (event) => {
+		if (event.key !== "Enter" && event.key !== " ") return;
+		event.preventDefault();
+		activateMain(event);
 	});
 
 	row.addEventListener("click", (event) => {
 		const target = event.target;
 		if (!(target instanceof Element)) return;
-		if (target.closest("button, a, input, textarea")) return;
-		handlers.onSelect?.(task);
+		if (target.closest("button, a, input, textarea, .todo-task__main")) return;
+		const live = resolveLiveTask(row, task, handlers.getTaskById);
+		handlers.onSelect?.(live);
 	});
 
 	row.addEventListener("focus", () => {
-		handlers.onSelect?.(task);
+		const live = resolveLiveTask(row, task, handlers.getTaskById);
+		handlers.onSelect?.(live);
 	});
+
+	if (handlers.onSetPriority || handlers.onDelete || handlers.onSetDue) {
+		row.addEventListener("contextmenu", (event) => {
+			const live = resolveLiveTask(row, task, handlers.getTaskById);
+			handlers.onSelect?.(live);
+			const labels = handlers.contextMenuLabels;
+			if (!labels || !handlers.contextMenuApp) return;
+			showTaskContextMenu({
+				app: handlers.contextMenuApp,
+				event,
+				task: live,
+				labels,
+				inMyDay: handlers.isInMyDay?.(live) === true,
+				onSetPriority: (priority) => handlers.onSetPriority?.(live, priority),
+				onRequestDue: () => {
+					const trigger = row.querySelector(".todo-due-ctl__trigger");
+					if (trigger instanceof HTMLElement) trigger.click();
+				},
+				onAddToMyDay: handlers.onAddToMyDay
+					? () => handlers.onAddToMyDay?.(live)
+					: undefined,
+				onRemoveFromMyDay: handlers.onRemoveFromMyDay
+					? () => handlers.onRemoveFromMyDay?.(live)
+					: undefined,
+				onDelete: () => handlers.onDelete?.(live),
+			});
+		});
+	}
 
 	const canAddSubtask =
 		!!handlers.onAddSubtask && (mode === "list" || mode === "day");
@@ -399,8 +521,9 @@ export function renderTaskRow(
 			event.preventDefault();
 			event.stopPropagation();
 			if (disabled) return;
-			handlers.onSelect?.(task);
-			handlers.onAddSubtask?.(task);
+			const live = resolveLiveTask(row, task, handlers.getTaskById);
+			handlers.onSelect?.(live);
+			handlers.onAddSubtask?.(live);
 		});
 	} else if (canAddMyDay) {
 		appendAddToMyDayButton(row, task, handlers, labels);
@@ -418,11 +541,46 @@ export function renderTaskRow(
 		remove.addEventListener("click", (event) => {
 			event.preventDefault();
 			event.stopPropagation();
-			handlers.onRemoveFromMyDay?.(task);
+			const live = resolveLiveTask(row, task, handlers.getTaskById);
+			handlers.onRemoveFromMyDay?.(live);
 		});
 	}
 
 	return row;
+}
+
+function appendPriorityMark(
+	parent: HTMLElement,
+	priority: Exclude<TaskPriority, null>,
+	mode: PriorityDisplayMode,
+	labels: TaskRowLabels,
+): void {
+	const tip = labels.priorityLabel(priority);
+	if (mode === "tasks") {
+		const mark = el("span", {
+			cls: [
+				"todo-task__priority",
+				"todo-task__priority--emoji",
+				`todo-task__priority--${priority}`,
+			],
+			parent,
+			text: markerForPriority(priority),
+			attr: { "aria-label": tip },
+		});
+		applyObsidianTooltip(mark, tip);
+		return;
+	}
+	const mark = el("span", {
+		cls: [
+			"todo-task__priority",
+			"todo-task__priority--flag",
+			`todo-task__priority--${priority}`,
+		],
+		parent,
+		attr: { "aria-label": tip },
+	});
+	safeSetIcon(mark, "flag");
+	applyObsidianTooltip(mark, tip);
 }
 
 function appendAddToMyDayButton(
@@ -445,6 +603,7 @@ function appendAddToMyDayButton(
 		event.preventDefault();
 		event.stopPropagation();
 		row.classList.add("is-removing");
-		handlers.onAddToMyDay?.(task);
+		const live = resolveLiveTask(row, task, handlers.getTaskById);
+		handlers.onAddToMyDay?.(live);
 	});
 }

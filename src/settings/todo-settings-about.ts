@@ -17,6 +17,13 @@ import {
 } from "../ui/brand-icons";
 import { openExternalHref, openObsidianWebUrl } from "../utils/open-web-url";
 import { createSettingsPanel } from "./todo-settings-chrome";
+import {
+	FREE_FEATURE_DISPLAY_ORDER,
+	TODO_PREMIUM_FEATURE_ORDER,
+	type TodoFreeFeatureId,
+} from "../services/premium/todo-premium-features";
+import { resolveFeatureMetadata } from "../services/premium/PremiumFeatureGuard";
+import type { MessageKey } from "../i18n/messages";
 
 type Translate = (
 	key: Parameters<TodoPlugin["t"]>[0],
@@ -194,6 +201,58 @@ function showCommunityMenu(
 	}
 }
 
+const FREE_FEATURE_I18N: Record<
+	TodoFreeFeatureId,
+	{ name: MessageKey; description: MessageKey }
+> = {
+	"my-day": {
+		name: "todo.free.features.myDay.name",
+		description: "todo.free.features.myDay.description",
+	},
+	"suggest-basic": {
+		name: "todo.free.features.suggestBasic.name",
+		description: "todo.free.features.suggestBasic.description",
+	},
+	"day-basic": {
+		name: "todo.free.features.dayBasic.name",
+		description: "todo.free.features.dayBasic.description",
+	},
+	"task-list": {
+		name: "todo.free.features.taskList.name",
+		description: "todo.free.features.taskList.description",
+	},
+	"create-task": {
+		name: "todo.free.features.createTask.name",
+		description: "todo.free.features.createTask.description",
+	},
+	"due-date": {
+		name: "todo.free.features.dueDate.name",
+		description: "todo.free.features.dueDate.description",
+	},
+	nesting: {
+		name: "todo.free.features.nesting.name",
+		description: "todo.free.features.nesting.description",
+	},
+	"plain-search": {
+		name: "todo.free.features.plainSearch.name",
+		description: "todo.free.features.plainSearch.description",
+	},
+};
+
+function appendFeatureList(
+	host: HTMLElement,
+	items: Array<{ name: string; description: string }>,
+): void {
+	const list = host.createEl("ul", { cls: "todo-about-tier-list" });
+	for (const item of items) {
+		const li = list.createEl("li");
+		li.createEl("strong", { text: item.name });
+		if (item.description) {
+			li.appendText(` — ${item.description}`);
+		}
+	}
+}
+
 /** About tab — contact strip + platforms + series plugin table. */
 export function renderAboutSettings(root: HTMLElement, plugin: TodoPlugin): void {
 	const t: Translate = (key, vars) => plugin.t(key, vars);
@@ -211,6 +270,32 @@ export function renderAboutSettings(root: HTMLElement, plugin: TodoPlugin): void
 		{ label: t("aboutDeveloper"), value: t("aboutDeveloperValue") },
 		{ label: t("aboutSeries"), value: t("aboutSeriesValue") },
 	]);
+
+	const freePanel = createSettingsPanel(root, {
+		title: t("aboutFreeFeaturesTitle"),
+		accent: "green",
+		description: t("aboutFreeFeaturesDesc"),
+	});
+	appendFeatureList(
+		freePanel.host,
+		FREE_FEATURE_DISPLAY_ORDER.map((id) => {
+			const keys = FREE_FEATURE_I18N[id];
+			return { name: t(keys.name), description: t(keys.description) };
+		}),
+	);
+
+	const premiumPanel = createSettingsPanel(root, {
+		title: t("aboutPremiumFeaturesTitle"),
+		accent: "orange",
+		description: t("aboutPremiumFeaturesDesc"),
+	});
+	appendFeatureList(
+		premiumPanel.host,
+		TODO_PREMIUM_FEATURE_ORDER.map((id) => {
+			const meta = resolveFeatureMetadata(id);
+			return { name: meta.name, description: meta.description };
+		}),
+	);
 
 	const contactPanel = createSettingsPanel(root, {
 		title: t("aboutContactTitle"),

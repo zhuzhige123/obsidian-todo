@@ -1155,8 +1155,8 @@ body.is-phone .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:hove
 	padding-bottom: 6px;
 	/* padding-left set inline / via --todo-row-pad for branch rows */
 	border-radius: var(--radius-s, 4px);
+	/* No background-color transition — hover wash must not animate (nav parity). */
 	transition:
-		background-color var(--anim-duration-fast, 160ms) ease,
 		opacity 220ms ease,
 		transform 220ms ease;
 }
@@ -1859,13 +1859,16 @@ body.is-phone .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:hove
 }
 
 .todo-sidebar .todo-task:hover:not(.todo-task--draft) {
-	background: var(--background-modifier-hover);
+	background-color: var(--background-modifier-hover);
 }
 
 /* Selected highlight is single-row only — never paints the child draft. */
 .todo-sidebar .todo-task.is-selected:not(.todo-task--draft) {
-	background: var(--background-modifier-active);
 	background-color: var(--background-modifier-active);
+}
+
+.todo-sidebar .todo-task.is-selected:hover:not(.todo-task--draft) {
+	background-color: var(--background-modifier-hover);
 }
 
 /* Done state: soften title + meta only (not the whole row / checkbox). */
@@ -1878,7 +1881,6 @@ body.is-phone .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:hove
 
 .todo-sidebar .todo-task.is-check-flash {
 	background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
-	transition: background-color 100ms ease-out;
 }
 
 /*
@@ -2289,7 +2291,9 @@ body.is-phone .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:hove
 	text-overflow: ellipsis;
 }
 
-.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar button.todo-task__main {
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar .todo-task__main,
+.todo-sidebar-view .todo-sidebar .todo-task__main,
+.todo-sidebar .todo-task__main {
 	appearance: none;
 	-webkit-appearance: none;
 	display: flex;
@@ -2301,17 +2305,43 @@ body.is-phone .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:hove
 	flex: 1 1 auto;
 	width: auto;
 	max-width: none;
+	height: auto;
+	min-height: 0;
 	margin: 0;
 	padding: 0;
 	border: none;
+	border-radius: 0;
 	background: transparent;
 	background-color: transparent;
 	box-shadow: none;
+	outline: none;
 	text-align: left;
 	color: inherit;
 	cursor: pointer;
 	font: inherit;
 	line-height: 1.35;
+}
+
+/* Never let nested title chrome paint its own hover fill over the row. */
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar .todo-task__main:hover,
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar .todo-task__main:focus,
+.workspace-leaf-content[data-type="todo-sidebar"] .todo-sidebar .todo-task__main:active,
+.todo-sidebar-view .todo-sidebar .todo-task__main:hover,
+.todo-sidebar-view .todo-sidebar .todo-task__main:focus,
+.todo-sidebar-view .todo-sidebar .todo-task__main:active,
+.todo-sidebar .todo-task__main:hover,
+.todo-sidebar .todo-task__main:focus,
+.todo-sidebar .todo-task__main:active {
+	background: transparent;
+	background-color: transparent;
+	box-shadow: none;
+	border: none;
+	outline: none;
+}
+
+.todo-sidebar .todo-task__main:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
 }
 
 .todo-sidebar .todo-task__title-row {
@@ -2387,6 +2417,63 @@ body.is-phone .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:hove
 .todo-sidebar .todo-task__bug svg {
 	width: 12px;
 	height: 12px;
+}
+
+.todo-sidebar .todo-task__priority {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	line-height: 1;
+}
+
+.todo-sidebar .todo-task__priority--flag svg {
+	width: 13px;
+	height: 13px;
+	/* Solid flag: Lucide is stroke-only by default and reads too faint. */
+	fill: currentColor;
+	stroke: currentColor;
+	stroke-width: 1.75;
+}
+
+.todo-sidebar .todo-task__priority--flag svg path {
+	fill: currentColor;
+	stroke: currentColor;
+}
+
+.todo-sidebar .todo-task__priority--flag svg line {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+}
+
+.todo-sidebar .todo-task__priority--emoji {
+	font-size: 12px;
+}
+
+.todo-sidebar .todo-task__priority--highest {
+	color: var(--color-red, #e93147);
+}
+
+.todo-sidebar .todo-task__priority--high {
+	color: var(--color-orange, #ec7500);
+}
+
+.todo-sidebar .todo-task__priority--medium {
+	color: var(--color-yellow, #e0ac00);
+}
+
+.todo-sidebar .todo-task__priority--low {
+	color: var(--color-blue, #086ddd);
+}
+
+.todo-sidebar .todo-task__priority--lowest {
+	color: var(--text-muted);
+}
+
+.todo-sidebar .todo-task.is-done .todo-task__priority {
+	opacity: 0.55;
 }
 
 .todo-sidebar .todo-task__chips {
@@ -2536,10 +2623,12 @@ body.is-phone .todo-sidebar button.todo-weave-book-card__cta.clickable-icon:hove
 .todo-sidebar button.todo-task__remove.clickable-icon {
 	color: var(--text-faint);
 	opacity: 0;
+	pointer-events: none;
 }
 
 .todo-sidebar .todo-task.todo-task--myday:hover button.todo-task__remove.clickable-icon {
 	opacity: 1;
+	pointer-events: auto;
 }
 
 .todo-sidebar button.todo-task__remove.clickable-icon:hover {
@@ -3635,4 +3724,1809 @@ body > .todo-dt-panel .todo-dt-panel__close svg {
 	stroke: currentColor;
 	stroke-width: 1.25px;
 	fill: none;
+}
+
+/* ===== Weave series license gate (from Exam) ===== */
+
+/**
+ * Weave license activation gate — body-portaled overlay + flat monochrome form.
+ * Keep styles here (not Svelte scoped): portal leaves the component tree.
+ * High-specificity selectors resist Obsidian / theme button chrome.
+ */
+
+/*
+ * License gate overlay (body portal).
+ * Official --layer-modal is 50; keep a high floor so menus/tooltips under the
+ * gate stay usable. Settings-tab "功能对比" closes app.setting first (Copilot /
+ * floating-settings pattern) — do not try to stack over an open .mod-settings.
+ * Menus / non-settings modals opened from the gate are raised separately —
+ * never lift .mod-settings itself.
+ */
+.activation-prompt-overlay {
+	--todo-license-gate-z: var(--weave-z-top, calc(var(--layer-modal, 50) + 100));
+	position: fixed;
+	inset: 0;
+	z-index: var(--todo-license-gate-z);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+	overscroll-behavior: contain;
+	padding: 28px 20px;
+	box-sizing: border-box;
+	pointer-events: auto;
+	/* Popout 无边框窗口顶栏是 drag 区；不声明 no-drag 时关闭键会被系统拖窗吞掉 */
+	-webkit-app-region: no-drag;
+	app-region: no-drag;
+	background: color-mix(in srgb, var(--background-modifier-cover, #000) 42%, transparent);
+	backdrop-filter: blur(6px);
+	-webkit-backdrop-filter: blur(6px);
+}
+
+/* Raise menus / confirm modals above the gate; keep settings modal below the gate. */
+body.weave-activation-prompt-open > .menu,
+body.weave-activation-prompt-open > .suggestion-container,
+body.weave-activation-prompt-open > .popover,
+body:has(.activation-prompt-overlay) > .menu,
+body:has(.activation-prompt-overlay) > .suggestion-container,
+body:has(.activation-prompt-overlay) > .popover {
+	z-index: calc(var(--weave-z-max, 999999) ) !important;
+}
+
+body.weave-activation-prompt-open > .modal-container:not(:has(.modal.mod-settings)),
+body:has(.activation-prompt-overlay) > .modal-container:not(:has(.modal.mod-settings)) {
+	z-index: calc(var(--weave-z-max, 999999)) !important;
+}
+
+.activation-prompt.weave-license-gate {
+	--weave-gate-ink: var(--text-normal);
+	--weave-gate-muted: var(--text-muted);
+	--weave-gate-faint: var(--text-faint, var(--text-muted));
+	--weave-gate-line: var(--background-modifier-border);
+	--weave-gate-surface: var(--background-primary);
+	--weave-gate-serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "SimSun", Georgia, serif;
+	/* 520：容纳已激活详情 / 设备位文案 / 底部三操作，避免 400 时横向溢出 */
+	width: min(520px, calc(100vw - 40px));
+	max-width: 100%;
+	max-height: calc(100vh - 56px);
+	margin: 0;
+	overflow-x: hidden;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+	display: flex;
+	flex-direction: column;
+	border-radius: 28px;
+	border: 1px solid var(--weave-gate-line);
+	background: var(--weave-gate-surface);
+	box-shadow: 0 18px 48px color-mix(in srgb, #000 12%, transparent);
+	position: relative;
+	padding: 36px 32px 28px;
+	box-sizing: border-box;
+	isolation: isolate;
+	-webkit-app-region: no-drag;
+	app-region: no-drag;
+}
+
+.activation-prompt.weave-license-gate.embedded {
+	width: 100%;
+	max-width: min(540px, 100%);
+	max-height: min(70vh, 720px);
+	margin: 0 auto;
+	box-shadow: none;
+}
+
+.activation-prompt.weave-license-gate--compare {
+	width: min(860px, calc(100vw - 40px));
+	padding: 0;
+	align-items: stretch;
+}
+
+.activation-prompt.weave-license-gate.embedded.weave-license-gate--compare {
+	max-width: 100%;
+	width: 100%;
+}
+
+/* —— Gate brand —— */
+.activation-prompt.weave-license-gate .weave-license-gate__close,
+.activation-prompt.weave-license-gate button.clickable-icon.weave-license-gate__close,
+.activation-prompt.weave-license-gate button.clickable-icon.weave-license-gate__close:hover,
+.activation-prompt.weave-license-gate button.clickable-icon.weave-license-gate__close:focus,
+.activation-prompt.weave-license-gate button.clickable-icon.weave-license-gate__close:active {
+	appearance: none;
+	-webkit-appearance: none;
+	position: absolute;
+	top: 14px;
+	right: 14px;
+	z-index: 2;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2rem;
+	height: 2rem;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: var(--clickable-icon-radius, 999px);
+	background: transparent;
+	box-shadow: none;
+	color: var(--weave-gate-faint);
+	cursor: pointer;
+	flex-shrink: 0;
+	-webkit-app-region: no-drag;
+	app-region: no-drag;
+	pointer-events: auto;
+}
+
+.activation-prompt.weave-license-gate .weave-license-gate__close:hover,
+.activation-prompt.weave-license-gate .weave-license-gate__close:focus-visible {
+	background: var(--background-modifier-hover);
+	color: var(--weave-gate-ink);
+}
+
+.weave-license-gate--compare .weave-license-gate__close {
+	top: 10px;
+	right: 10px;
+}
+
+.weave-license-gate__brand {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	text-align: left;
+	margin: 0 0 28px;
+	padding-right: 1.5rem;
+}
+
+.weave-license-gate__eyebrow {
+	margin: 0 0 10px;
+	font-size: 11px;
+	font-weight: 500;
+	letter-spacing: 0.18em;
+	text-transform: uppercase;
+	color: var(--weave-gate-faint);
+	line-height: 1.2;
+}
+
+.weave-license-gate__title {
+	margin: 0;
+	font-family: var(--weave-gate-serif);
+	font-size: 2rem;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	color: var(--weave-gate-ink);
+	line-height: 1.2;
+}
+
+.weave-license-gate__subtitle {
+	margin: 10px 0 0;
+	font-size: var(--font-ui-small, 0.9rem);
+	color: var(--weave-gate-muted);
+	line-height: 1.5;
+}
+
+.weave-license-gate__missing-plugin {
+	margin: 0 0 12px;
+	padding: 12px;
+	border-radius: 10px;
+	background: var(--background-secondary);
+	color: var(--weave-gate-muted);
+	font-size: var(--font-ui-smaller, 0.85rem);
+	text-align: center;
+}
+
+
+
+.weave-exam-license-purchase-community-promo-modal__body {
+	margin: 0 0 var(--size-4-3, 0.75rem);
+	font-size: var(--font-ui-small, 0.95rem);
+	line-height: 1.65;
+	color: var(--text-muted);
+	white-space: pre-wrap;
+}
+
+
+.weave-license-gate__assurance {
+	margin: 22px 0 0;
+	padding: 0;
+	border: none;
+	font-size: 12px;
+	color: var(--weave-gate-faint);
+	line-height: 1.45;
+	text-align: center;
+}
+
+.weave-license-gate__thanks {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	padding-top: 8px;
+}
+
+.weave-license-gate__thanks .weave-license-gate__eyebrow {
+	align-self: flex-start;
+	margin-bottom: 28px;
+}
+
+.weave-license-gate__thanks-icon {
+	width: 56px;
+	height: 56px;
+	margin: 0 0 18px;
+	border-radius: 50%;
+	border: 1.5px solid var(--weave-gate-ink);
+	display: grid;
+	place-items: center;
+	color: var(--weave-gate-ink);
+	background: transparent;
+	box-shadow: none;
+}
+
+.weave-license-gate__thanks-icon .svg-icon,
+.weave-license-gate__thanks-icon svg {
+	width: 24px;
+	height: 24px;
+}
+
+.weave-license-gate__title--center,
+.weave-license-gate__subtitle--center {
+	text-align: center;
+	width: 100%;
+}
+
+.weave-license-gate__thanks-meta {
+	margin: 14px 0 28px;
+	font-size: var(--font-ui-smaller, 0.85rem);
+	color: var(--weave-gate-faint);
+	line-height: 1.45;
+}
+
+.weave-license-gate__thanks-attribution {
+	margin: 10px 0 0;
+	font-size: var(--font-ui-smaller, 0.85rem);
+	color: var(--weave-gate-muted);
+	line-height: 1.45;
+}
+
+.weave-license-gate__thanks-attribution--success {
+	margin: 0 0 14px;
+	text-align: left;
+}
+
+/* —— Success receipt —— */
+.weave-license-gate__success {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	padding-top: 8px;
+}
+
+.weave-license-gate__success .weave-license-gate__eyebrow {
+	margin-bottom: 20px;
+}
+
+.weave-license-gate__success-head {
+	display: flex;
+	align-items: flex-start;
+	gap: 14px;
+	margin-bottom: 18px;
+}
+
+.weave-license-gate__thanks-icon--inline {
+	width: 40px;
+	height: 40px;
+	margin: 0;
+	flex: 0 0 auto;
+}
+
+.weave-license-gate__thanks-icon--inline .svg-icon,
+.weave-license-gate__thanks-icon--inline svg {
+	width: 18px;
+	height: 18px;
+}
+
+.weave-license-gate__success-head-copy {
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.weave-license-gate__success-head-copy .weave-license-gate__title {
+	margin: 0 0 4px;
+	text-align: left;
+}
+
+.weave-license-gate__success-head-copy .weave-license-gate__subtitle {
+	margin: 0;
+	text-align: left;
+}
+
+.weave-license-gate__receipt {
+	display: flex;
+	flex-direction: column;
+	margin: 0 0 20px;
+	padding: 4px 16px;
+	border-radius: 12px;
+	background: var(--background-secondary, color-mix(in srgb, var(--weave-gate-ink) 4%, transparent));
+	border: 1px solid var(--weave-gate-line);
+}
+
+.weave-license-gate__receipt-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 12px 0;
+	border-bottom: 1px solid var(--weave-gate-line);
+}
+
+.weave-license-gate__receipt-row:last-child {
+	border-bottom: none;
+}
+
+.weave-license-gate__receipt-label {
+	font-size: 12px;
+	color: var(--weave-gate-faint);
+	flex: 0 0 auto;
+}
+
+.weave-license-gate__receipt-value {
+	display: inline-flex;
+	align-items: center;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	gap: 6px;
+	font-size: var(--font-ui-smaller, 0.85rem);
+	color: var(--weave-gate-ink);
+	text-align: right;
+	min-width: 0;
+}
+
+.weave-license-gate__receipt-mono {
+	font-family: var(--font-monospace);
+	letter-spacing: 0.02em;
+}
+
+.weave-license-gate__receipt-badge {
+	display: inline-flex;
+	padding: 0.12rem 0.45rem;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--color-purple, #8b5cf6) 16%, transparent);
+	color: var(--color-purple, #7c3aed);
+	font-size: 0.7rem;
+	font-weight: 600;
+}
+
+.weave-license-gate__receipt-public-tag {
+	display: inline-flex;
+	padding: 0.12rem 0.45rem;
+	border-radius: 999px;
+	background: var(--background-modifier-hover, color-mix(in srgb, var(--weave-gate-ink) 6%, transparent));
+	color: var(--weave-gate-faint);
+	font-size: 0.7rem;
+	font-weight: 500;
+}
+
+.weave-license-gate__receipt-status {
+	gap: 0.4rem;
+}
+
+.weave-license-gate__receipt-dot {
+	width: 0.45rem;
+	height: 0.45rem;
+	border-radius: 50%;
+	background: var(--color-purple, #8b5cf6);
+}
+
+.weave-license-gate__success-actions {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+}
+
+.weave-license-gate__success-actions .weave-license-gate__btn {
+	width: 100%;
+}
+
+.weave-license-gate__success .weave-license-gate__assurance {
+	margin-top: 16px;
+}
+
+@media (max-width: 420px) {
+	.weave-license-gate__success-actions {
+		grid-template-columns: 1fr;
+	}
+}
+
+.weave-license-gate__thanks .weave-license-gate__btn--primary {
+	margin-top: 0;
+}
+
+.activation-prompt.weave-license-gate .weave-license-gate__text-link,
+.activation-prompt.weave-license-gate button.weave-license-gate__text-link {
+	appearance: none;
+	-webkit-appearance: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	margin: 16px 0 0;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--weave-gate-ink);
+	font: inherit;
+	font-size: var(--font-ui-smaller, 0.85rem);
+	font-weight: 500;
+	cursor: pointer;
+	opacity: 1;
+}
+
+.activation-prompt.weave-license-gate .weave-license-gate__text-link:hover {
+	opacity: 0.7;
+}
+
+/* —— Gate form (EnhancedActivationForm presentation=gate) —— */
+.enhanced-activation-form--gate {
+	width: 100%;
+	max-width: none;
+	margin: 0;
+	padding: 0;
+	border: none;
+	background: transparent;
+	gap: 0;
+}
+
+.weave-license-gate__form {
+	display: flex;
+	flex-direction: column;
+	gap: 22px;
+	width: 100%;
+}
+
+.weave-license-gate__field {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+
+.weave-license-gate__field--sponsor {
+	gap: 10px;
+}
+
+.weave-license-gate__sponsor-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	min-width: 0;
+}
+
+.weave-license-gate__sponsor-toggle {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px;
+	border-radius: 999px;
+	border: 1px solid var(--weave-gate-line);
+	background: transparent;
+	flex: 0 0 auto;
+}
+
+.activation-prompt.weave-license-gate .weave-license-gate__sponsor-toggle-btn,
+.activation-prompt.weave-license-gate button.weave-license-gate__sponsor-toggle-btn,
+.activation-prompt.weave-license-gate button.weave-license-gate__sponsor-toggle-btn:hover,
+.activation-prompt.weave-license-gate button.weave-license-gate__sponsor-toggle-btn:focus,
+.activation-prompt.weave-license-gate button.weave-license-gate__sponsor-toggle-btn:active,
+.activation-prompt.weave-license-gate button.weave-license-gate__sponsor-toggle-btn:focus-visible {
+	appearance: none;
+	-webkit-appearance: none;
+	margin: 0;
+	padding: 4px 10px;
+	min-height: 0;
+	height: auto;
+	border: none;
+	border-radius: 999px;
+	background: transparent;
+	box-shadow: none;
+	color: var(--weave-gate-faint);
+	font: inherit;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 1.2;
+	cursor: pointer;
+	outline: none;
+}
+
+.activation-prompt.weave-license-gate
+	button.weave-license-gate__sponsor-toggle-btn.is-active,
+.activation-prompt.weave-license-gate
+	button.weave-license-gate__sponsor-toggle-btn.is-active:hover {
+	background: var(--background-modifier-hover, color-mix(in srgb, var(--weave-gate-ink) 8%, transparent));
+	color: var(--weave-gate-ink);
+	box-shadow: 0 1px 2px color-mix(in srgb, var(--weave-gate-ink) 8%, transparent);
+}
+
+.activation-prompt.weave-license-gate
+	button.weave-license-gate__sponsor-toggle-btn:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.weave-license-gate__field-hint,
+.weave-license-gate__anonymous-note {
+	margin: 2px 0 0;
+	font-size: 12px;
+	line-height: 1.45;
+	color: var(--weave-gate-faint);
+}
+
+.weave-license-gate__label {
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--weave-gate-faint);
+	letter-spacing: 0.01em;
+}
+
+.weave-license-gate__control {
+	display: flex;
+	align-items: center;
+	min-height: 0;
+	padding: 0 0 10px;
+	border: none;
+	border-bottom: 1px solid var(--weave-gate-line);
+	border-radius: 0;
+	background: transparent;
+	transition: border-color 140ms ease;
+}
+
+.weave-license-gate__control:focus-within {
+	border-bottom-color: var(--weave-gate-ink);
+	box-shadow: none;
+}
+
+.weave-license-gate__control.is-invalid {
+	border-bottom-color: var(--text-error, #ef4444);
+	box-shadow: none;
+}
+
+.weave-license-gate__control.is-valid {
+	border-bottom-color: color-mix(in srgb, var(--color-green, #22c55e) 70%, var(--weave-gate-line));
+	box-shadow: none;
+}
+
+.activation-prompt .weave-license-gate__control .weave-license-gate__input,
+.activation-prompt .weave-license-gate__control input.weave-license-gate__input {
+	flex: 1 1 auto;
+	min-width: 0;
+	width: 100%;
+	height: auto;
+	margin: 0;
+	border: none;
+	border-radius: 0;
+	outline: none;
+	background: transparent;
+	background-color: transparent;
+	color: var(--weave-gate-ink);
+	font: inherit;
+	font-size: 0.95rem;
+	line-height: 1.4;
+	padding: 4px 0;
+	box-shadow: none;
+}
+
+.activation-prompt .weave-license-gate__control .weave-license-gate__input::placeholder {
+	color: var(--weave-gate-faint);
+}
+
+.activation-prompt .weave-license-gate__control .weave-license-gate__input:focus,
+.activation-prompt .weave-license-gate__control .weave-license-gate__input:hover {
+	border: none;
+	box-shadow: none;
+	background: transparent;
+}
+
+.weave-license-gate__actions {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	margin-top: 6px;
+}
+
+.activation-prompt.weave-license-gate .weave-license-gate__btn,
+.activation-prompt.weave-license-gate button.weave-license-gate__btn,
+.activation-prompt.weave-license-gate button.weave-license-gate__btn:hover,
+.activation-prompt.weave-license-gate button.weave-license-gate__btn:focus,
+.activation-prompt.weave-license-gate button.weave-license-gate__btn:active,
+.activation-prompt.weave-license-gate button.weave-license-gate__btn:focus-visible {
+	appearance: none;
+	-webkit-appearance: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 48px;
+	height: auto;
+	margin: 0;
+	padding: 0 16px;
+	border-radius: 10px;
+	font: inherit;
+	font-size: var(--font-ui-small, 0.9rem);
+	font-weight: 600;
+	line-height: 1.2;
+	cursor: pointer;
+	box-shadow: none;
+	outline: none;
+	text-shadow: none;
+	filter: none;
+	transition: opacity 120ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+.activation-prompt.weave-license-gate button.weave-license-gate__btn:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+.activation-prompt.weave-license-gate .weave-license-gate__btn--ghost,
+.activation-prompt.weave-license-gate button.weave-license-gate__btn--ghost,
+.activation-prompt.weave-license-gate button.weave-license-gate__btn--ghost:hover,
+.activation-prompt.weave-license-gate button.weave-license-gate__btn--ghost:focus,
+.activation-prompt.weave-license-gate button.weave-license-gate__btn--ghost:active {
+	min-height: 40px;
+	padding: 0 14px;
+	border: 1px solid var(--weave-gate-line);
+	border-top-color: var(--weave-gate-line);
+	border-right-color: var(--weave-gate-line);
+	border-bottom-color: var(--weave-gate-line);
+	border-left-color: var(--weave-gate-line);
+	background: transparent;
+	background-color: transparent;
+	background-image: none;
+	color: var(--weave-gate-ink);
+	box-shadow: none;
+	font-weight: 500;
+	font-size: var(--font-ui-smaller, 0.85rem);
+}
+
+.activation-prompt.weave-license-gate button.weave-license-gate__btn--ghost:hover:not(:disabled) {
+	background: var(--background-modifier-hover);
+	background-image: none;
+	box-shadow: none;
+}
+
+.activation-prompt.weave-license-gate .weave-license-gate__btn--primary,
+.activation-prompt.weave-license-gate button.weave-license-gate__btn--primary,
+.activation-prompt.weave-license-gate button.weave-license-gate__btn--primary:hover,
+.activation-prompt.weave-license-gate button.weave-license-gate__btn--primary:focus,
+.activation-prompt.weave-license-gate button.weave-license-gate__btn--primary:active {
+	width: 100%;
+	border: none;
+	border-width: 0;
+	color: var(--weave-gate-surface);
+	background: var(--weave-gate-ink);
+	background-color: var(--weave-gate-ink);
+	background-image: none;
+	box-shadow: none;
+}
+
+.activation-prompt.weave-license-gate button.weave-license-gate__btn--primary:hover:not(:disabled) {
+	opacity: 0.88;
+	box-shadow: none;
+	filter: none;
+}
+
+.activation-prompt.weave-license-gate button.weave-license-gate__btn--offline {
+	margin-top: 10px;
+}
+
+.weave-license-gate__spinner {
+	width: 16px;
+	height: 16px;
+	border: 2px solid color-mix(in srgb, var(--weave-gate-surface) 35%, transparent);
+	border-top-color: var(--weave-gate-surface);
+	border-radius: 50%;
+	animation: weave-license-gate-spin 0.7s linear infinite;
+}
+
+@keyframes weave-license-gate-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+.weave-license-gate__alert {
+	margin-top: 14px;
+	padding: 12px 0 0;
+	border: none;
+	background: transparent;
+	box-shadow: none;
+}
+
+.weave-license-gate__alert-text {
+	margin: 0;
+	font-size: var(--font-ui-smaller, 0.85rem);
+	color: var(--text-error, #b91c1c);
+	line-height: 1.45;
+}
+
+.weave-license-gate__alert-hint {
+	margin: 8px 0 0;
+	font-size: 12px;
+	color: var(--weave-gate-faint);
+	line-height: 1.45;
+}
+
+.enhanced-activation-form--gate .activation-success-state {
+	border-radius: 12px;
+	box-shadow: none;
+}
+
+/* —— Compare panel chrome —— */
+.weave-license-gate__compare-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 0.75rem;
+	padding: 1rem 3rem 0.85rem 1.25rem;
+	border-bottom: 1px solid var(--background-modifier-border);
+	background: var(--background-primary);
+	flex: 0 0 auto;
+	position: sticky;
+	top: 0;
+	z-index: 1;
+}
+
+.weave-license-gate__compare-head-main {
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.weave-license-gate__compare-title {
+	margin: 0;
+	font-size: var(--font-ui-medium, 1rem);
+	font-weight: 600;
+	color: var(--text-normal);
+	line-height: 1.35;
+}
+
+.weave-license-gate__compare-desc {
+	margin: 0.35rem 0 0;
+	padding-left: 16px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller, 0.85rem);
+	line-height: 1.5;
+}
+
+/* Flat text back control — hard-reset Obsidian global button chrome (Reader parity). */
+.activation-prompt.weave-license-gate button.clickable-icon.weave-license-gate__back,
+.activation-prompt.weave-license-gate button.clickable-icon.weave-license-gate__back:hover,
+.activation-prompt.weave-license-gate button.clickable-icon.weave-license-gate__back:focus,
+.activation-prompt.weave-license-gate button.clickable-icon.weave-license-gate__back:active,
+.activation-prompt.weave-license-gate button.clickable-icon.weave-license-gate__back:focus-visible {
+	appearance: none;
+	-webkit-appearance: none;
+	-moz-appearance: none;
+	flex: 0 0 auto;
+	align-self: flex-start;
+	width: auto;
+	height: auto;
+	min-width: 0;
+	min-height: 40px;
+	margin: 0;
+	padding: 0 10px;
+	border: none;
+	border-width: 0;
+	border-color: transparent;
+	border-radius: var(--clickable-icon-radius, 999px);
+	background: transparent;
+	background-color: transparent;
+	box-shadow: none;
+	outline: none;
+	color: var(--text-muted);
+	font: inherit;
+	font-size: var(--font-ui-smaller, 0.85rem);
+	font-weight: 500;
+	line-height: 1.2;
+	cursor: pointer;
+	white-space: nowrap;
+	text-shadow: none;
+	filter: none;
+}
+
+.activation-prompt.weave-license-gate button.clickable-icon.weave-license-gate__back:hover,
+.activation-prompt.weave-license-gate button.clickable-icon.weave-license-gate__back:focus-visible {
+	background-color: var(--background-modifier-hover);
+	color: var(--text-normal);
+	box-shadow: none;
+}
+
+.activation-prompt.weave-license-gate button.clickable-icon.weave-license-gate__back:focus-visible {
+	outline: 2px solid var(--background-modifier-border-focus, var(--interactive-accent));
+	outline-offset: 2px;
+}
+
+.activation-prompt-content {
+	flex: 0 0 auto;
+	overflow: visible;
+	padding: 1rem 1.25rem 1.25rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	background: var(--background-primary);
+}
+
+.activation-prompt .catalogue {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 0;
+	width: 100%;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m, 8px);
+	overflow: hidden;
+	background: var(--background-secondary);
+}
+
+.activation-prompt .catalogue-column {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.activation-prompt .catalogue-column + .catalogue-column {
+	border-left: 1px solid var(--background-modifier-border);
+}
+
+.activation-prompt .catalogue-column.is-highlighted {
+	background: color-mix(in srgb, var(--text-accent) 4%, var(--background-secondary));
+}
+
+.activation-prompt .catalogue-column-head {
+	padding: 0.85rem 0.95rem 0.7rem;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.activation-prompt .catalogue-column--basic .catalogue-column-head {
+	background: color-mix(in srgb, var(--color-blue, #3b82f6) 10%, var(--background-secondary));
+}
+
+.activation-prompt .catalogue-column--premium .catalogue-column-head {
+	background: color-mix(in srgb, var(--color-purple, #a855f7) 10%, var(--background-secondary));
+}
+
+.activation-prompt .catalogue-tier {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	margin-bottom: 0.35rem;
+	padding: 0.15rem 0.45rem;
+	border-radius: 999px;
+	font-size: var(--font-ui-smallest, 0.7rem);
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	line-height: 1.2;
+}
+
+.activation-prompt .catalogue-tier::before {
+	content: "";
+	width: 0.35rem;
+	height: 0.35rem;
+	border-radius: 50%;
+	background: currentColor;
+}
+
+.activation-prompt .catalogue-tier--basic {
+	color: var(--color-blue, #2563eb);
+	background: color-mix(in srgb, var(--color-blue, #3b82f6) 14%, transparent);
+}
+
+.activation-prompt .catalogue-tier--premium {
+	color: var(--color-purple, #9333ea);
+	background: color-mix(in srgb, var(--color-purple, #a855f7) 14%, transparent);
+}
+
+.activation-prompt .catalogue-blurb {
+	margin: 0.35rem 0 0;
+	font-size: var(--font-ui-smaller, 0.82rem);
+	color: var(--text-muted);
+	line-height: 1.4;
+}
+
+.activation-prompt .catalogue-list {
+	margin: 0;
+	padding: 0.35rem 0.4rem 0.5rem;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: 0.1rem;
+}
+
+.activation-prompt .catalogue-row {
+	display: grid;
+	grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+	gap: 0.45rem;
+	align-items: start;
+	padding: 0.45rem 0.5rem;
+	border-radius: var(--radius-s, 6px);
+}
+
+.activation-prompt .catalogue-body {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+}
+
+.activation-prompt .catalogue-desc {
+	font-size: var(--font-ui-smaller, 0.82rem);
+	font-weight: 400;
+	color: var(--text-muted);
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+
+.activation-prompt .catalogue-row:hover {
+	background: var(--background-modifier-hover);
+}
+
+.activation-prompt .catalogue-row.is-active {
+	background: var(--background-modifier-hover);
+}
+
+.activation-prompt .catalogue-row.is-active .catalogue-name {
+	color: var(--text-accent);
+}
+
+.activation-prompt .catalogue-row.is-includes-all .catalogue-name {
+	font-weight: 600;
+}
+
+.activation-prompt .catalogue-row.is-more-footer {
+	opacity: 0.78;
+}
+
+.activation-prompt .catalogue-row.is-more-footer .catalogue-name {
+	color: var(--text-muted);
+	font-weight: 500;
+}
+
+.activation-prompt .catalogue-row.is-more-footer:hover {
+	background: transparent;
+}
+
+.activation-prompt .catalogue-index {
+	font-variant-numeric: tabular-nums;
+	font-size: var(--font-ui-smallest, 0.7rem);
+	font-weight: 500;
+	color: var(--text-faint, var(--text-muted));
+	line-height: 1;
+}
+
+.activation-prompt .catalogue-name {
+	min-width: 0;
+	font-size: var(--font-ui-small, 0.9rem);
+	font-weight: 550;
+	color: var(--text-normal);
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+}
+
+.activation-prompt .catalogue-index,
+.activation-prompt .catalogue-badge {
+	padding-top: 0.2rem;
+}
+
+.activation-prompt .catalogue-badge {
+	flex-shrink: 0;
+	font-size: var(--font-ui-smallest, 0.68rem);
+	font-weight: 600;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	line-height: 1;
+}
+
+.activation-prompt .catalogue-badge--shared {
+	color: var(--color-blue, #2563eb);
+}
+
+.activation-prompt .catalogue-badge--plus {
+	color: var(--color-purple, #9333ea);
+}
+
+@media (max-width: 720px) {
+	.activation-prompt-overlay {
+		--weave-gate-mobile-inset-top: max(
+			48px,
+			var(--weave-modal-top, 0px),
+			env(safe-area-inset-top, 0px)
+		);
+		--weave-gate-mobile-inset-bottom: max(
+			16px,
+			var(--weave-modal-bottom, 0px),
+			env(safe-area-inset-bottom, 0px)
+		);
+		padding:
+			var(--weave-gate-mobile-inset-top)
+			max(14px, env(safe-area-inset-right, 0px))
+			var(--weave-gate-mobile-inset-bottom)
+			max(14px, env(safe-area-inset-left, 0px));
+		align-items: flex-start;
+	}
+
+	.activation-prompt.weave-license-gate {
+		width: 100%;
+		min-height: 0;
+		max-height: var(
+			--weave-modal-max-height,
+			calc(
+				100dvh - var(--weave-gate-mobile-inset-top) - var(--weave-gate-mobile-inset-bottom) -
+					24px
+			)
+		);
+		border-radius: 22px;
+		padding: 22px 18px 18px;
+	}
+
+	.activation-prompt.weave-license-gate--compare {
+		width: 100%;
+		padding: 0;
+	}
+
+	.weave-license-gate__title {
+		font-size: 1.65rem;
+	}
+
+	.weave-license-gate__brand {
+		margin-bottom: 22px;
+	}
+
+
+	.weave-license-gate__compare-head {
+		padding: 0.7rem 2.75rem 0.55rem 0.85rem;
+	}
+
+	.activation-prompt-content {
+		padding: 0.55rem 0.75rem 0.7rem;
+	}
+
+	.activation-prompt .catalogue {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.activation-prompt .catalogue-column + .catalogue-column {
+		border-left: none;
+		border-top: 1px solid var(--background-modifier-border);
+	}
+
+	.activation-prompt .catalogue-column-head {
+		padding: 0.65rem 0.75rem 0.55rem;
+	}
+
+	.activation-prompt .catalogue-name {
+		font-size: var(--font-ui-smaller, 0.8rem);
+	}
+}
+
+body.is-phone .activation-prompt-overlay {
+	--weave-gate-mobile-inset-top: max(
+		48px,
+		var(--weave-modal-top, 0px),
+		env(safe-area-inset-top, 0px)
+	);
+	--weave-gate-mobile-inset-bottom: max(
+		16px,
+		var(--weave-modal-bottom, 0px),
+		env(safe-area-inset-bottom, 0px)
+	);
+	padding:
+		var(--weave-gate-mobile-inset-top)
+		max(14px, env(safe-area-inset-right, 0px))
+		var(--weave-gate-mobile-inset-bottom)
+		max(14px, env(safe-area-inset-left, 0px));
+	align-items: flex-start;
+}
+
+body.is-phone .activation-prompt.weave-license-gate {
+	width: 100%;
+	min-height: 0;
+	max-height: var(
+		--weave-modal-max-height,
+		calc(
+			100dvh - var(--weave-gate-mobile-inset-top) - var(--weave-gate-mobile-inset-bottom) - 24px
+		)
+	);
+}
+
+body.is-phone .activation-prompt .catalogue {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+body.is-phone .activation-prompt .catalogue-column + .catalogue-column {
+	border-left: none;
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+
+/* ===== Weave series license secondary nav ===== */
+
+/**
+ * License activation secondary nav — scheme 4:
+ * one row, equal flat text links, middot separators, no raised borders.
+ * Hosts: gate modal + settings license panel.
+ */
+
+.weave-license-secondary-nav {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: nowrap;
+	gap: 0 6px;
+	margin-top: 16px;
+	padding-top: 14px;
+	border-top: 1px solid var(--weave-gate-line, var(--background-modifier-border));
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+	scrollbar-width: none;
+}
+
+.weave-license-secondary-nav::-webkit-scrollbar {
+	display: none;
+}
+
+.weave-license-secondary-nav__sep {
+	flex: 0 0 auto;
+	color: var(--weave-gate-faint, var(--text-faint, var(--text-muted)));
+	opacity: 0.5;
+	user-select: none;
+	font-size: 12px;
+	line-height: 1;
+	padding: 0 2px;
+}
+
+.activation-prompt.weave-license-gate .weave-license-secondary-nav button.clickable-icon.weave-license-secondary-nav__link,
+.activation-prompt.weave-license-gate .weave-license-secondary-nav button.clickable-icon.weave-license-secondary-nav__link:hover,
+.activation-prompt.weave-license-gate .weave-license-secondary-nav button.clickable-icon.weave-license-secondary-nav__link:focus,
+.activation-prompt.weave-license-gate .weave-license-secondary-nav button.clickable-icon.weave-license-secondary-nav__link:active,
+.activation-prompt.weave-license-gate .weave-license-secondary-nav button.clickable-icon.weave-license-secondary-nav__link:focus-visible,
+.activation-prompt.weave-license-gate .weave-license-secondary-nav button.clickable-icon.weave-license-purchase-link.weave-license-secondary-nav__link,
+.activation-prompt.weave-license-gate .weave-license-secondary-nav button.clickable-icon.weave-license-purchase-link.weave-license-secondary-nav__link:hover,
+.activation-prompt.weave-license-gate .weave-license-secondary-nav button.clickable-icon.weave-license-purchase-link.weave-license-secondary-nav__link:focus,
+.activation-prompt.weave-license-gate .weave-license-secondary-nav button.clickable-icon.weave-license-purchase-link.weave-license-secondary-nav__link:active,
+.activation-prompt.weave-license-gate .weave-license-secondary-nav button.clickable-icon.weave-license-purchase-link.weave-license-secondary-nav__link:focus-visible,
+.weave-license-settings-panel .weave-license-secondary-nav button.clickable-icon.weave-license-secondary-nav__link,
+.weave-license-settings-panel .weave-license-secondary-nav button.clickable-icon.weave-license-secondary-nav__link:hover,
+.weave-license-settings-panel .weave-license-secondary-nav button.clickable-icon.weave-license-secondary-nav__link:focus,
+.weave-license-settings-panel .weave-license-secondary-nav button.clickable-icon.weave-license-secondary-nav__link:active,
+.weave-license-settings-panel .weave-license-secondary-nav button.clickable-icon.weave-license-secondary-nav__link:focus-visible,
+.weave-license-settings-panel .weave-license-secondary-nav button.clickable-icon.weave-license-purchase-link.weave-license-secondary-nav__link,
+.weave-license-settings-panel .weave-license-secondary-nav button.clickable-icon.weave-license-purchase-link.weave-license-secondary-nav__link:hover,
+.weave-license-settings-panel .weave-license-secondary-nav button.clickable-icon.weave-license-purchase-link.weave-license-secondary-nav__link:focus,
+.weave-license-settings-panel .weave-license-secondary-nav button.clickable-icon.weave-license-purchase-link.weave-license-secondary-nav__link:active,
+.weave-license-settings-panel .weave-license-secondary-nav button.clickable-icon.weave-license-purchase-link.weave-license-secondary-nav__link:focus-visible {
+	appearance: none;
+	-webkit-appearance: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	flex: 0 0 auto;
+	width: auto;
+	max-width: 100%;
+	min-width: 0;
+	min-height: 0;
+	height: auto;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-width: 0;
+	border-color: transparent;
+	border-radius: 0;
+	background: transparent;
+	background-color: transparent;
+	background-image: none;
+	box-shadow: none;
+	outline: none;
+	text-shadow: none;
+	filter: none;
+	font: inherit;
+	font-size: var(--font-ui-smaller, 0.85rem);
+	font-weight: 500;
+	line-height: 1.4;
+	color: var(--weave-gate-ink, var(--text-normal));
+	white-space: nowrap;
+	cursor: pointer;
+	opacity: 1;
+	text-decoration: none;
+}
+
+.activation-prompt.weave-license-gate .weave-license-secondary-nav button.clickable-icon.weave-license-secondary-nav__link:hover,
+.activation-prompt.weave-license-gate .weave-license-secondary-nav button.clickable-icon.weave-license-secondary-nav__link:focus-visible,
+.activation-prompt.weave-license-gate .weave-license-secondary-nav button.clickable-icon.weave-license-purchase-link.weave-license-secondary-nav__link:hover,
+.activation-prompt.weave-license-gate .weave-license-secondary-nav button.clickable-icon.weave-license-purchase-link.weave-license-secondary-nav__link:focus-visible,
+.weave-license-settings-panel .weave-license-secondary-nav button.clickable-icon.weave-license-secondary-nav__link:hover,
+.weave-license-settings-panel .weave-license-secondary-nav button.clickable-icon.weave-license-secondary-nav__link:focus-visible,
+.weave-license-settings-panel .weave-license-secondary-nav button.clickable-icon.weave-license-purchase-link.weave-license-secondary-nav__link:hover,
+.weave-license-settings-panel .weave-license-secondary-nav button.clickable-icon.weave-license-purchase-link.weave-license-secondary-nav__link:focus-visible {
+	opacity: 0.7;
+	background: transparent;
+	background-image: none;
+	box-shadow: none;
+	color: var(--weave-gate-ink, var(--text-normal));
+}
+
+.activation-prompt.weave-license-gate .weave-license-secondary-nav button.clickable-icon.weave-license-secondary-nav__link:focus-visible,
+.activation-prompt.weave-license-gate .weave-license-secondary-nav button.clickable-icon.weave-license-purchase-link.weave-license-secondary-nav__link:focus-visible,
+.weave-license-settings-panel .weave-license-secondary-nav button.clickable-icon.weave-license-secondary-nav__link:focus-visible,
+.weave-license-settings-panel .weave-license-secondary-nav button.clickable-icon.weave-license-purchase-link.weave-license-secondary-nav__link:focus-visible {
+	outline: 2px solid color-mix(in srgb, var(--interactive-accent, var(--text-muted)) 45%, transparent);
+	outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+	.weave-license-secondary-nav {
+		flex-wrap: nowrap;
+		justify-content: flex-start;
+	}
+}
+
+body.is-phone .weave-license-secondary-nav {
+	flex-wrap: nowrap;
+	justify-content: flex-start;
+}
+
+/* ===== License status card (from Exam) ===== */
+
+  .license-status-card {
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--radius-m);
+    padding: 1rem 1.1rem;
+    background: var(--background-primary);
+  }
+  
+  .license-status-card.activated {
+    border-color: var(--color-green);
+    background: color-mix(in srgb, var(--background-primary) 92%, var(--color-green));
+  }
+
+  .license-status-card.offline-grace {
+    border-color: var(--color-orange);
+    background: color-mix(in srgb, var(--background-primary) 92%, var(--color-orange));
+  }
+
+  .license-status-card.verification-issue {
+    border-color: var(--color-orange);
+    background: color-mix(in srgb, var(--background-primary) 92%, var(--color-orange));
+  }
+  
+  .license-status-card.not-activated {
+    border-color: var(--color-orange);
+    background: color-mix(in srgb, var(--background-primary) 92%, var(--color-orange));
+  }
+
+  .verification-issue-message,
+  .offline-grace-message {
+    margin: 0 0 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.55;
+    font-size: var(--font-ui-small);
+  }
+
+  .verification-issue-message p,
+  .offline-grace-message p {
+    margin: 0;
+  }
+  
+  .status-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+  
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.625rem;
+    border-radius: var(--radius-s);
+    font-weight: 600;
+    font-size: var(--font-ui-small);
+  }
+  
+  .status-badge.success {
+    background: color-mix(in srgb, var(--background-secondary) 72%, var(--color-green));
+    color: var(--color-green);
+    border: 1px solid color-mix(in srgb, var(--background-modifier-border) 60%, var(--color-green));
+  }
+
+  .status-badge.offline-grace,
+  .status-badge.pending,
+  .status-badge.warning {
+    background: color-mix(in srgb, var(--background-secondary) 72%, var(--color-orange));
+    color: var(--color-orange);
+    border: 1px solid color-mix(in srgb, var(--background-modifier-border) 60%, var(--color-orange));
+  }
+
+  .status-badge.inherited {
+    background: color-mix(in srgb, var(--background-secondary) 72%, var(--color-purple, #8b5cf6));
+    color: var(--color-purple, #7c3aed);
+    border: 1px solid color-mix(in srgb, var(--background-modifier-border) 60%, var(--color-purple, #8b5cf6));
+  }
+  
+  .status-badge.inactive {
+    background: color-mix(in srgb, var(--background-secondary) 72%, var(--color-orange));
+    color: var(--color-orange);
+    border: 1px solid color-mix(in srgb, var(--background-modifier-border) 60%, var(--color-orange));
+  }
+  
+  .license-type-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-s);
+    font-weight: 500;
+    font-size: var(--font-ui-smaller);
+    border: 1px solid var(--background-modifier-border);
+  }
+  
+  .license-type-badge.premium {
+    background: color-mix(in srgb, var(--background-secondary) 76%, var(--color-purple));
+    color: var(--text-normal);
+  }
+  
+  .license-type-badge.standard {
+    background: color-mix(in srgb, var(--background-secondary) 76%, var(--color-blue));
+    color: var(--text-normal);
+  }
+  
+  .license-type-badge.trial {
+    background: color-mix(in srgb, var(--background-secondary) 76%, var(--color-orange));
+    color: var(--text-normal);
+  }
+
+  .license-type-badge.subscription {
+    background: color-mix(in srgb, var(--background-secondary) 76%, var(--color-green));
+    color: var(--text-normal);
+  }
+  
+  .detail-grid {
+    display: grid;
+    gap: 0;
+    margin-bottom: 1rem;
+  }
+  
+  .detail-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 0.75rem 0;
+    background: transparent;
+    border-radius: 0;
+    border-top: 1px solid var(--background-modifier-border-hover);
+  }
+
+  .detail-item-wide {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+  }
+
+  .detail-value-muted {
+    color: var(--text-muted);
+    font-size: var(--font-ui-small);
+    font-weight: 400;
+    text-align: left;
+    line-height: 1.45;
+  }
+
+  .detail-grid .detail-item:first-child {
+    border-top: none;
+    padding-top: 0;
+  }
+  
+  .detail-label {
+    font-weight: 500;
+    color: var(--text-muted);
+    font-size: var(--font-ui-small);
+  }
+  
+  .detail-value {
+    font-weight: 600;
+    color: var(--text-normal);
+    text-align: right;
+  }
+  
+  .license-type-display {
+    font-weight: 600;
+  }
+  
+  .license-type-display.premium {
+    color: var(--color-purple);
+  }
+  
+  .lifetime-badge {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0.125rem 0.5rem;
+    background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+    color: white;
+    border-radius: var(--radius-s);
+    font-size: var(--font-ui-smaller);
+    font-weight: 700;
+  }
+  
+  .expiry-status.green {
+    color: var(--color-green);
+  }
+  
+  .expiry-status.orange {
+    color: var(--color-orange);
+  }
+  
+  .expiry-status.red {
+    color: var(--color-red);
+  }
+  
+  
+  .license-actions {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .license-actions-left,
+  .license-actions-right {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+  
+  .action-button {
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--button-radius, var(--radius-s));
+    background: var(--background-secondary);
+    color: var(--text-normal);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-size: var(--font-ui-small);
+  }
+  
+  .action-button:hover {
+    background: var(--background-modifier-hover);
+  }
+  
+  .action-button.primary {
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
+    border-color: var(--interactive-accent);
+  }
+  
+  .action-button.primary:hover {
+    background: var(--interactive-accent-hover);
+  }
+  
+  .inactive-message {
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+
+  .sponsor-nickname-public-tag {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: var(--radius-s);
+    border: 1px solid var(--background-modifier-border);
+    font-size: var(--font-ui-smaller);
+    color: var(--text-muted);
+    vertical-align: middle;
+  }
+
+  .sponsor-profile-fill {
+    margin: 0.25rem 0 1rem;
+    padding: 0.85rem 0 0;
+    border-top: 1px solid var(--background-modifier-border-hover);
+  }
+
+  .sponsor-profile-fill__title {
+    margin: 0 0 0.25rem;
+    font-size: var(--font-ui-small);
+    font-weight: 600;
+    color: var(--text-normal);
+  }
+
+  .sponsor-profile-fill__hint {
+    margin: 0 0 0.65rem;
+    font-size: var(--font-ui-smaller);
+    color: var(--text-faint);
+    line-height: 1.4;
+  }
+
+  .sponsor-profile-fill__row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  .sponsor-profile-fill__input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .sponsor-profile-fill__submit,
+  .sponsor-profile-fill__anonymous {
+    flex: 0 0 auto;
+  }
+
+  .sponsor-profile-fill__anonymous {
+    margin-top: 0.5rem;
+  }
+
+
+/* ===== Todo license settings shell (Exam standalone panel parity) ===== */
+.todo-license-settings-panel {
+  --todo-license-gap-sm: 0.35rem;
+  --todo-license-gap-lg: 1rem;
+  --todo-license-panel-padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.todo-license-settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--todo-license-gap-lg);
+  padding: var(--todo-license-panel-padding);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--background-primary), var(--background-secondary) 26%);
+}
+.todo-license-settings-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--todo-license-gap-sm);
+  min-width: 0;
+}
+.todo-license-settings-header .section-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--todo-license-gap-lg);
+  min-width: 0;
+}
+.todo-license-settings-header .section-title {
+  margin: 0;
+  font-size: var(--font-ui-medium, 1rem);
+  font-weight: 600;
+  color: var(--text-normal);
+  line-height: 1.4;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.todo-license-settings-header .section-description {
+  margin: 0;
+  font-size: var(--font-ui-smaller, 0.85rem);
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+.todo-license-settings-content {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--todo-license-gap-lg);
+}
+.todo-license-settings-panel button.todo-license-purchase-link,
+.todo-license-settings-panel button.todo-license-purchase-link:hover,
+.todo-license-settings-panel button.todo-license-purchase-link:focus,
+.todo-license-settings-panel button.todo-license-purchase-link:active,
+.todo-license-settings-panel button.todo-license-purchase-link:focus-visible {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-ui-smaller, 0.85rem);
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none;
+}
+.todo-license-settings-panel button.todo-license-purchase-link:hover,
+.todo-license-settings-panel button.todo-license-purchase-link:focus-visible {
+  opacity: 0.75;
+  background: transparent;
+  box-shadow: none;
+}
+.todo-license-activation-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  min-width: 0;
+}
+.todo-license-activation-form .todo-license-field + .todo-license-field {
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+.todo-license-activation-form .todo-license-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+  width: 100%;
+}
+.todo-license-activation-form .todo-license-field.is-inline {
+  display: grid;
+  grid-template-columns: minmax(7rem, 9rem) minmax(0, 1fr);
+  column-gap: 1rem;
+  row-gap: 0.35rem;
+  align-items: center;
+}
+.todo-license-activation-form .todo-license-field.is-sponsor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.todo-license-activation-form .todo-license-label {
+  display: block;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: 500;
+}
+.todo-license-activation-form textarea,
+.todo-license-activation-form input[type="email"],
+.todo-license-activation-form input[type="text"] {
+  width: 100%;
+}
+.todo-license-activation-form .todo-license-actions {
+  display: flex;
+  justify-content: stretch;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+.todo-license-settings-panel .todo-license-activation-form button.todo-license-submit,
+.todo-license-settings-panel .todo-license-activation-form button.todo-license-submit:hover,
+.todo-license-settings-panel .todo-license-activation-form button.todo-license-submit:focus,
+.todo-license-settings-panel .todo-license-activation-form button.todo-license-submit:active,
+.todo-license-settings-panel .todo-license-activation-form button.todo-license-submit:focus-visible {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  height: auto;
+  margin: 0;
+  padding: 0 1.15rem;
+  border: none !important;
+  border-radius: 10px;
+  background: var(--interactive-accent) !important;
+  background-color: var(--interactive-accent) !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  color: var(--text-on-accent, var(--background-primary)) !important;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-ui-small, 0.9rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  text-shadow: none;
+  filter: none;
+  transition: opacity 120ms ease, background-color 120ms ease;
+}
+.todo-license-settings-panel .todo-license-activation-form button.todo-license-submit:hover:not(:disabled),
+.todo-license-settings-panel .todo-license-activation-form button.todo-license-submit:focus-visible:not(:disabled) {
+  opacity: 0.9;
+  background: var(--interactive-accent-hover, var(--interactive-accent)) !important;
+  background-color: var(--interactive-accent-hover, var(--interactive-accent)) !important;
+  box-shadow: none !important;
+}
+.todo-license-settings-panel .todo-license-activation-form button.todo-license-submit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.todo-license-sponsor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.todo-license-sponsor-toggle {
+  display: inline-flex;
+  gap: 0.15rem;
+}
+.todo-license-settings-panel .todo-license-sponsor-toggle button,
+.todo-license-settings-panel .todo-license-sponsor-toggle button:hover,
+.todo-license-settings-panel .todo-license-sponsor-toggle button:focus,
+.todo-license-settings-panel .todo-license-sponsor-toggle button:active,
+.todo-license-settings-panel .todo-license-sponsor-toggle button:focus-visible {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  border-radius: var(--radius-s);
+  padding: 0.2rem 0.55rem;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-ui-smaller);
+}
+.todo-license-settings-panel .todo-license-sponsor-toggle button.is-active {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+.todo-license-field-hint {
+  margin: 0;
+  color: var(--text-faint, var(--text-muted));
+  font-size: var(--font-ui-smaller);
+  line-height: 1.45;
+}
+.todo-license-error {
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller);
+}
+.todo-license-settings-panel .license-status-card .action-button,
+.todo-license-settings-panel .license-status-card .action-button:hover,
+.todo-license-settings-panel .license-status-card .action-button:focus,
+.todo-license-settings-panel .license-status-card .action-button:active {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  padding: 0.35rem 0.55rem;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-ui-small);
+}
+.todo-license-settings-panel .license-status-card .action-button:hover,
+.todo-license-settings-panel .license-status-card .action-button:focus-visible {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+.todo-about-tier-list {
+  margin: 0;
+  padding-left: 1.15em;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.55;
+}
+.todo-about-tier-list li + li {
+  margin-top: 0.35rem;
+}
+@media (max-width: 720px) {
+  .todo-license-activation-form .todo-license-field {
+    grid-template-columns: 1fr;
+  }
+  .todo-license-activation-form .todo-license-actions {
+    justify-content: stretch;
+  }
+}
+
+.todo-confirm-delete-modal__body {
+  margin: 0 0 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.5;
 }

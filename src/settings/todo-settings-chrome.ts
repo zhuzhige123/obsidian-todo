@@ -8,7 +8,7 @@ export type WeaveAccentColor =
 	| "yellow"
 	| "red";
 
-export type TodoSettingsTabId = "basic" | "about";
+export type TodoSettingsTabId = "basic" | "license" | "about";
 
 export interface TodoSettingsTabItem {
 	id: TodoSettingsTabId;

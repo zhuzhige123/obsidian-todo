@@ -25,12 +25,28 @@ const PRIORITY_MARKERS: Array<{ marker: string; priority: TaskPriority }> = [
 	{ marker: "⏬", priority: "lowest" },
 ];
 
+/** Priority emoji + optional VS16 (manual ⏫️ etc.). */
+const PRIORITY_MARKER_RE = /(?:🔺|⏫|🔼|🔽|⏬)\uFE0F?/gu;
+
+/**
+ * Start of a Tasks field tail (dates / recurrence / deps…).
+ * Used so rewritten priority sits after the title and before these fields.
+ */
+const TASKS_FIELD_TAIL_RE = /(?:🔁|📅|📆|🗓|⏳|⌛|➕|✅|🛫|❌|🏁|⛔|🆔)/u;
+
+const TASK_LINE_SPLIT_RE = /^(\s*[-*+]\s+\[[ xX]\]\s+)(.*)$/;
+
+export function markerForPriority(priority: Exclude<TaskPriority, null>): string {
+	const found = PRIORITY_MARKERS.find((item) => item.priority === priority);
+	return found?.marker ?? "🔼";
+}
+
 /** Strip Tasks plugin fields from the visible title. */
 const STRIP_MARKERS_RE = new RegExp(
 	[
 		String.raw`🔁\s*[^📅⏳➕✅🛫🔺⏫🔼🔽⏬#\n]*`,
 		String.raw`[📅⏳➕✅🛫]\s*${DATE_TOKEN}`,
-		String.raw`[🔺⏫🔼🔽⏬]`,
+		String.raw`(?:🔺|⏫|🔼|🔽|⏬)\uFE0F?`,
 		String.raw`(?:^|\s)(?:id|blockId|dependsOn|onCompletion|created|scheduled|due|start|done)::\S+`,
 	].join("|"),
 	"giu",
@@ -241,4 +257,29 @@ export function applyDueToTaskLine(
 	if (!due) return without.trimEnd();
 	const token = dueTime ? `${due} ${dueTime}` : due;
 	return `${without.trimEnd()} 📅 ${token}`;
+}
+
+/**
+ * Replace or clear Tasks priority markers on a raw task line.
+ * Always strips every priority emoji first (no stacking), then writes at most one.
+ */
+export function applyPriorityToTaskLine(raw: string, priority: TaskPriority): string {
+	const matched = raw.match(TASK_LINE_SPLIT_RE);
+	if (!matched) return raw;
+	const prefix = matched[1] ?? "";
+	let body = matched[2] ?? "";
+	PRIORITY_MARKER_RE.lastIndex = 0;
+	body = body.replace(PRIORITY_MARKER_RE, " ").replace(/[ \t]{2,}/g, " ").trim();
+	if (!priority) {
+		return `${prefix}${body}`.trimEnd();
+	}
+	const marker = markerForPriority(priority);
+	const fieldIdx = body.search(TASKS_FIELD_TAIL_RE);
+	if (fieldIdx < 0) {
+		return body ? `${prefix}${body} ${marker}` : `${prefix}${marker}`;
+	}
+	const before = body.slice(0, fieldIdx).trimEnd();
+	const after = body.slice(fieldIdx).trimStart();
+	if (!before) return `${prefix}${marker} ${after}`;
+	return `${prefix}${before} ${marker} ${after}`;
 }

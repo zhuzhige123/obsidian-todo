@@ -33,6 +33,10 @@ export interface DueControlOptions {
 	onChange: (next: DueSelection) => void;
 	/** Extra class on the control root (e.g. draft vs row). */
 	cls?: string | string[];
+	/** Premium: allow HH:mm editing. Default true. */
+	allowDueTime?: boolean;
+	/** Called when user tries time while locked. */
+	onPremiumRequired?: (featureId: string) => void;
 }
 
 interface Cell {
@@ -142,14 +146,19 @@ function openDateTimePanel(
 	initial: DueSelection,
 	labels: DateTimePickerLabels,
 	onChange: (next: DueSelection) => void,
+	panelOptions?: {
+		allowDueTime?: boolean;
+		onPremiumRequired?: (featureId: string) => void;
+	},
 ): void {
 	closeActiveDateTimePanel();
 
 	const today = toLocalDateKey();
+	const allowDueTime = panelOptions?.allowDueTime !== false;
 
 	let value: DueSelection = {
 		due: initial.due,
-		dueTime: initial.due ? initial.dueTime : null,
+		dueTime: allowDueTime && initial.due ? initial.dueTime : null,
 	};
 	let cursor = value.due ?? today;
 	let viewMonth = parseLocalDateKey(cursor);
@@ -426,6 +435,9 @@ function openDateTimePanel(
 
 	const renderTime = (): void => {
 		clearChildren(footer);
+		if (!allowDueTime) {
+			return;
+		}
 		const timeWrap = el("div", { cls: "todo-dt-panel__time", parent: footer });
 
 		const showEditor = timeEditing || !!value.dueTime;
@@ -439,6 +451,10 @@ function openDateTimePanel(
 			placeholder.addEventListener("click", (event) => {
 				event.preventDefault();
 				event.stopPropagation();
+				if (panelOptions?.allowDueTime === false) {
+					panelOptions.onPremiumRequired?.("due-time");
+					return;
+				}
 				timeEditing = true;
 				timeDirty = false;
 				draftHour = PLACEHOLDER_HOUR;
@@ -689,9 +705,21 @@ export function renderDueControl(options: DueControlOptions): HTMLElement {
 			closeActiveDateTimePanel();
 			return;
 		}
-		openDateTimePanel(trigger, value, labels, (next) => {
-			apply(next);
-		});
+		openDateTimePanel(
+			trigger,
+			{
+				due: value.due,
+				dueTime: options.allowDueTime === false ? null : value.dueTime,
+			},
+			labels,
+			(next) => {
+				apply(next);
+			},
+			{
+				allowDueTime: options.allowDueTime !== false,
+				onPremiumRequired: options.onPremiumRequired,
+			},
+		);
 	});
 
 	clearBtn.addEventListener("click", (event) => {

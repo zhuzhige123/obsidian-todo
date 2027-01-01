@@ -27,6 +27,7 @@ export interface TaskListViewOptions {
 	tasks: ParsedTask[];
 	groupMode: ListGroupMode;
 	hideCompleted: boolean;
+	sortByPriority?: boolean;
 	labels: TaskListViewLabels;
 	handlers: TaskRowHandlers;
 	indexById?: Map<string, ParsedTask>;
@@ -38,7 +39,8 @@ export interface TaskListViewOptions {
 export function renderTaskListView(host: HTMLElement, options: TaskListViewOptions): void {
 	clearChildren(host);
 	const { labels, handlers } = options;
-	let tasks = sortTasksForList(options.tasks);
+	const sortOpts = { byPriority: options.sortByPriority === true };
+	let tasks = sortTasksForList(options.tasks, sortOpts);
 	if (options.hideCompleted) tasks = tasks.filter((t) => !t.completed);
 
 	const head = el("div", { cls: "todo-myday-head", parent: host });
@@ -64,6 +66,7 @@ export function renderTaskListView(host: HTMLElement, options: TaskListViewOptio
 		linkParentChild: options.linkParentChild !== false,
 		showNestGuideLines: options.showNestGuideLines === true,
 		draftHandlers: options.draftHandlers,
+		sortByPriority: options.sortByPriority === true,
 	};
 
 	const requestRootDraft = (path: string, groupKey: string): void => {
@@ -93,7 +96,7 @@ export function renderTaskListView(host: HTMLElement, options: TaskListViewOptio
 				tooltip: path,
 				collapseKey: `doc:${path}`,
 				countLabel: labels.count(list.length),
-				tasks: sortTasksForList(list),
+				tasks: sortTasksForList(list, sortOpts),
 				handlers,
 				rowLabels: labels.row,
 				rowMode: "list",
@@ -129,7 +132,7 @@ export function renderTaskListView(host: HTMLElement, options: TaskListViewOptio
 			],
 			collapseKey: `tag:${key}`,
 			countLabel: labels.count(list.length),
-			tasks: sortTasksForList(list),
+			tasks: sortTasksForList(list, sortOpts),
 			handlers,
 			rowLabels: labels.row,
 			rowMode: "list",

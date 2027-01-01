@@ -17,3 +17,9 @@ docs/plugin-intro.md
 *activation-code*
 generated-*.json
 codes-*.txt
+
+prototypes/
+.tmp-*
+.tmp-release-check/
+app.css
+docs/cover-promo-brief.md

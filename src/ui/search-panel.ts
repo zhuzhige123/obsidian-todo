@@ -10,6 +10,9 @@ export interface TodoSearchPanelHosts {
 	placeholder?: string;
 	clearLabel?: string;
 	clearAriaLabel?: string;
+	/** Premium: field prefixes. Default true. */
+	allowFieldedSearch?: boolean;
+	onFieldedSearchRequired?: () => void;
 }
 
 export interface TodoSearchPanel {
@@ -238,8 +241,17 @@ export function createTodoSearchPanel(hosts: TodoSearchPanelHosts): TodoSearchPa
 		}
 	};
 
+	const ensureFieldedSearch = (): boolean => {
+		if (hosts.allowFieldedSearch !== false) {
+			return true;
+		}
+		hosts.onFieldedSearchRequired?.();
+		return false;
+	};
+
 	const showOptions = () => {
 		if (destroyed || !chromeOpen) return;
+		if (!ensureFieldedSearch()) return;
 		closeActiveMenu();
 		hideSuggestPanel();
 		renderOptions();
@@ -398,6 +410,19 @@ export function createTodoSearchPanel(hosts: TodoSearchPanelHosts): TodoSearchPa
 	const checkAndShowSuggestions = () => {
 		const token = getCurrentToken();
 		const lower = token.toLowerCase();
+		const wantsField =
+			lower.endsWith("folder:") ||
+			lower === "folder:" ||
+			lower.endsWith("tag:") ||
+			lower === "tag:" ||
+			lower.endsWith("due:") ||
+			lower.endsWith("scheduled:") ||
+			lower.endsWith("priority:");
+		if (wantsField && !ensureFieldedSearch()) {
+			closeActiveMenu();
+			if (suggestPanel) hideSuggestPanel();
+			return;
+		}
 
 		if (lower.endsWith("folder:") || lower === "folder:") {
 			openSuggestPanel("folder");

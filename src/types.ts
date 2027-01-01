@@ -3,8 +3,16 @@ import {
 	type ListGroupMode,
 	type LocalePreference,
 } from "./i18n";
+import {
+	DEFAULT_LICENSE_INFO,
+	DEFAULT_LICENSE_STORE,
+	type LicenseInfo,
+	type LicenseStore,
+} from "./types/license";
+import { normalizeLicenseStore } from "./utils/license-state";
 
 export type { ListGroupMode, LocalePreference };
+export type { LicenseInfo, LicenseStore };
 
 export type CalendarDensity = "full" | "two" | "one";
 
@@ -17,6 +25,15 @@ export function isSidebarTab(value: unknown): value is SidebarTab {
 }
 
 export type TaskPriority = "highest" | "high" | "medium" | "low" | "lowest" | null;
+
+/** How priority appears on task rows (markdown markers unchanged). */
+export type PriorityDisplayMode = "flag" | "tasks";
+
+export const PRIORITY_DISPLAY_MODES: readonly PriorityDisplayMode[] = ["flag", "tasks"];
+
+export function isPriorityDisplayMode(value: unknown): value is PriorityDisplayMode {
+	return value === "flag" || value === "tasks";
+}
 
 export interface ParsedTask {
 	/** Stable key within a vault snapshot: path + line + content fingerprint */
@@ -66,6 +83,11 @@ export interface TodoPluginSettings {
 	/** Hide completed tasks in the Tasks list tab */
 	listHideCompleted: boolean;
 	/**
+	 * When true, My Day and the Tasks list sort by Tasks-compatible priority
+	 * (highest → lowest; unmarked between medium and low) before due/title.
+	 */
+	listSortByPriority: boolean;
+	/**
 	 * When true, checking a parent cascades to children and children roll up
 	 * to parent (incl. indeterminate). When false, checkboxes are independent.
 	 */
@@ -79,17 +101,41 @@ export interface TodoPluginSettings {
 	 * at t≈200ms. Default off. Manual twist remains independent.
 	 */
 	autoCollapseOnParentComplete: boolean;
+	/** Short cue when marking a task complete; independent of motion */
+	enableTaskCompleteSound: boolean;
+	/** Confirm before deleting a task (and its nested children) from the note. */
+	confirmDeleteTask: boolean;
+	/**
+	 * Row priority affordance: colored flag icon, or Tasks plugin emoji
+	 * (🔺⏫🔼🔽⏬). Only shown when the task has a priority.
+	 */
+	priorityDisplayMode: PriorityDisplayMode;
 	/** Folder paths to exclude from scanning (vault-relative) */
 	excludeFolders: string[];
+	/** Inherit active licenses from installed Weave siblings (default true). */
+	allowInheritedLicenses: boolean;
+	/** Show locked premium entries in UI (default true). */
+	showPremiumFeaturePreview: boolean;
+	/** Legacy single-license mirror for series helpers. */
+	license: LicenseInfo;
+	/** Canonical local license store. */
+	licenseState: LicenseStore;
 }
 
 export interface TodoPluginData {
 	settings: TodoPluginSettings;
 	/** Local calendar day (YYYY-MM-DD) this My Day list belongs to */
 	myDayDate: string;
-	/** Task ids currently in My Day */
+	/** Explicit My Day pins (due-today tasks are merged at display time). */
 	myDayIds: string[];
+	/**
+	 * Due-today tasks hidden from My Day until the day rolls or due changes.
+	 * Cleared by ensureToday / clearDismiss.
+	 */
+	myDayDismissedIds: string[];
 	lastTab: SidebarTab;
+	/** Vault-scoped KV used by license cloud cache / device helpers. */
+	localKv: Record<string, string>;
 }
 
 export const DEFAULT_SETTINGS: TodoPluginSettings = {
@@ -100,23 +146,41 @@ export const DEFAULT_SETTINGS: TodoPluginSettings = {
 	showListTab: true,
 	listGroupMode: "document",
 	listHideCompleted: true,
+	listSortByPriority: false,
 	parentChildCheckLink: true,
 	showNestGuideLines: true,
 	enableTaskMotion: true,
 	autoCollapseOnParentComplete: false,
+	enableTaskCompleteSound: true,
+	confirmDeleteTask: true,
+	priorityDisplayMode: "flag",
 	excludeFolders: [],
+	allowInheritedLicenses: true,
+	showPremiumFeaturePreview: true,
+	license: { ...DEFAULT_LICENSE_INFO },
+	licenseState: { ...DEFAULT_LICENSE_STORE, localLicenses: [] },
 };
 
 export function createDefaultData(today: string): TodoPluginData {
 	return {
-		settings: { ...DEFAULT_SETTINGS },
+		settings: {
+			...DEFAULT_SETTINGS,
+			license: { ...DEFAULT_LICENSE_INFO },
+			licenseState: { ...DEFAULT_LICENSE_STORE, localLicenses: [] },
+		},
 		myDayDate: today,
 		myDayIds: [],
+		myDayDismissedIds: [],
 		lastTab: "suggest",
+		localKv: {},
 	};
 }
 
 export function normalizeSettings(partial?: Partial<TodoPluginSettings>): TodoPluginSettings {
+	const licenseState = normalizeLicenseStore(
+		partial?.license,
+		partial?.licenseState,
+	);
 	const merged: TodoPluginSettings = {
 		...DEFAULT_SETTINGS,
 		...(partial ?? {}),
@@ -130,6 +194,10 @@ export function normalizeSettings(partial?: Partial<TodoPluginSettings>): TodoPl
 			partial?.listGroupMode === "tag"
 				? partial.listGroupMode
 				: DEFAULT_SETTINGS.listGroupMode,
+		listSortByPriority:
+			typeof partial?.listSortByPriority === "boolean"
+				? partial.listSortByPriority
+				: DEFAULT_SETTINGS.listSortByPriority,
 		parentChildCheckLink:
 			typeof partial?.parentChildCheckLink === "boolean"
 				? partial.parentChildCheckLink
@@ -146,6 +214,30 @@ export function normalizeSettings(partial?: Partial<TodoPluginSettings>): TodoPl
 			typeof partial?.autoCollapseOnParentComplete === "boolean"
 				? partial.autoCollapseOnParentComplete
 				: DEFAULT_SETTINGS.autoCollapseOnParentComplete,
+		enableTaskCompleteSound:
+			typeof partial?.enableTaskCompleteSound === "boolean"
+				? partial.enableTaskCompleteSound
+				: DEFAULT_SETTINGS.enableTaskCompleteSound,
+		confirmDeleteTask:
+			typeof partial?.confirmDeleteTask === "boolean"
+				? partial.confirmDeleteTask
+				: DEFAULT_SETTINGS.confirmDeleteTask,
+		priorityDisplayMode: isPriorityDisplayMode(partial?.priorityDisplayMode)
+			? partial.priorityDisplayMode
+			: DEFAULT_SETTINGS.priorityDisplayMode,
+		allowInheritedLicenses:
+			typeof partial?.allowInheritedLicenses === "boolean"
+				? partial.allowInheritedLicenses
+				: DEFAULT_SETTINGS.allowInheritedLicenses,
+		showPremiumFeaturePreview:
+			typeof partial?.showPremiumFeaturePreview === "boolean"
+				? partial.showPremiumFeaturePreview
+				: DEFAULT_SETTINGS.showPremiumFeaturePreview,
+		licenseState,
+		license:
+			licenseState.localLicenses[0] ??
+			normalizeLicenseStore(partial?.license, null).localLicenses[0] ??
+			{ ...DEFAULT_LICENSE_INFO },
 	};
 	return merged;
 }

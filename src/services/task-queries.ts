@@ -1,5 +1,42 @@
-import type { ParsedTask } from "../types";
+import type { ParsedTask, TaskPriority } from "../types";
 import { isOverdue, addDays } from "../utils/dates";
+
+/**
+ * Tasks plugin order: highest → high → medium → none → low → lowest.
+ * Unmarked (`null`) sits between medium and low.
+ */
+export function priorityRank(priority: TaskPriority): number {
+	switch (priority) {
+		case "highest":
+			return 0;
+		case "high":
+			return 1;
+		case "medium":
+			return 2;
+		case "low":
+			return 4;
+		case "lowest":
+			return 5;
+		default:
+			return 3;
+	}
+}
+
+export interface SortTasksOptions {
+	/** Prefer Tasks-compatible priority before due / title. */
+	byPriority?: boolean;
+}
+
+function compareTasksForList(a: ParsedTask, b: ParsedTask, byPriority: boolean): number {
+	if (a.completed !== b.completed) return a.completed ? 1 : -1;
+	if (byPriority) {
+		const pr = priorityRank(a.priority) - priorityRank(b.priority);
+		if (pr !== 0) return pr;
+	}
+	const due = (a.due ?? "\uffff").localeCompare(b.due ?? "\uffff");
+	if (due !== 0) return due;
+	return a.title.localeCompare(b.title, "zh");
+}
 
 export function getSuggestionBuckets(
 	tasks: ParsedTask[],
@@ -97,11 +134,10 @@ export function groupTasksByTag(
 	return map;
 }
 
-export function sortTasksForList(tasks: ParsedTask[]): ParsedTask[] {
-	return [...tasks].sort((a, b) => {
-		if (a.completed !== b.completed) return a.completed ? 1 : -1;
-		const due = (a.due ?? "\uffff").localeCompare(b.due ?? "\uffff");
-		if (due !== 0) return due;
-		return a.title.localeCompare(b.title, "zh");
-	});
+export function sortTasksForList(
+	tasks: ParsedTask[],
+	options: SortTasksOptions = {},
+): ParsedTask[] {
+	const byPriority = options.byPriority === true;
+	return [...tasks].sort((a, b) => compareTasksForList(a, b, byPriority));
 }

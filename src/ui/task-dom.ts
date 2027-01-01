@@ -12,6 +12,18 @@ export function findTaskRowById(host: HTMLElement, taskId: string): HTMLElement 
 	return null;
 }
 
+/** Find a row whose `data-id` appears as a remap key or value. */
+export function findTaskRowByRemapIds(
+	host: HTMLElement,
+	remaps: Map<string, string>,
+): HTMLElement | null {
+	for (const [from, to] of remaps) {
+		const row = findTaskRowById(host, from) ?? findTaskRowById(host, to);
+		if (row) return row;
+	}
+	return null;
+}
+
 export interface PruneEmptyChildrenRailOptions {
 	/**
 	 * When the last child leaves, replace the parent's twist control with a

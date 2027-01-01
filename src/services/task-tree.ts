@@ -1,5 +1,6 @@
 import { TASK_MAX_DEPTH } from "../constants";
 import type { ParsedTask } from "../types";
+import { priorityRank } from "./task-queries";
 
 export interface TaskRenderNode {
 	task: ParsedTask;
@@ -74,11 +75,23 @@ function groupByPath(tasks: ParsedTask[]): Map<string, ParsedTask[]> {
  * Nested forest for UI: children always included (collapse is a CSS/DOM state).
  * Missing parents promote the child to a root of the visible set.
  */
+function compareSiblings(a: ParsedTask, b: ParsedTask, byPriority: boolean): number {
+	if (byPriority) {
+		const pr = priorityRank(a.priority) - priorityRank(b.priority);
+		if (pr !== 0) return pr;
+		const due = (a.due ?? "\uffff").localeCompare(b.due ?? "\uffff");
+		if (due !== 0) return due;
+	}
+	return a.line - b.line;
+}
+
 export function buildTaskTree(
 	tasks: ParsedTask[],
 	options: {
 		linkParentChild: boolean;
 		byId?: Map<string, ParsedTask>;
+		/** Reorder roots / siblings by Tasks priority when enabled. */
+		sortByPriority?: boolean;
 	},
 ): TaskTreeNode[] {
 	if (!tasks.length) return [];
@@ -86,12 +99,16 @@ export function buildTaskTree(
 	const visible = new Set(tasks.map((t) => t.id));
 	const byId =
 		options.byId ?? new Map(tasks.map((t) => [t.id, t] as const));
+	const byPriority = options.sortByPriority === true;
 
 	const walk = (task: ParsedTask, displayDepth: number): TaskTreeNode => {
 		const depth = Math.min(TASK_MAX_DEPTH, displayDepth);
 		const visibleChildren = task.childIds
 			.map((id) => byId.get(id))
 			.filter((c): c is ParsedTask => !!c && visible.has(c.id));
+		if (byPriority) {
+			visibleChildren.sort((a, b) => compareSiblings(a, b, true));
+		}
 		return {
 			task,
 			displayDepth: depth,
@@ -106,8 +123,15 @@ export function buildTaskTree(
 	const orderedPaths = [...byPath.keys()].sort((a, b) => a.localeCompare(b, "zh"));
 	for (const path of orderedPaths) {
 		const list = (byPath.get(path) ?? []).slice().sort((a, b) => a.line - b.line);
+		const pathRoots: ParsedTask[] = [];
 		for (const task of list) {
 			if (task.parentId && visible.has(task.parentId)) continue;
+			pathRoots.push(task);
+		}
+		if (byPriority) {
+			pathRoots.sort((a, b) => compareSiblings(a, b, true));
+		}
+		for (const task of pathRoots) {
 			roots.push(walk(task, 0));
 		}
 	}

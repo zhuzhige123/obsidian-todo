@@ -52,6 +52,7 @@ export interface RenderTaskForestOptions {
 	showNestGuideLines: boolean;
 	draftHandlers?: TaskForestDraftHandlers;
 	groupKey?: string;
+	sortByPriority?: boolean;
 }
 
 function renderDraftFor(
@@ -211,6 +212,7 @@ export function renderTaskForest(options: RenderTaskForestOptions): TaskTreeNode
 	const roots = buildTaskTree(options.tasks, {
 		linkParentChild: options.linkParentChild,
 		byId: options.indexById,
+		sortByPriority: options.sortByPriority === true,
 	});
 
 	const draft = getTaskDraft();

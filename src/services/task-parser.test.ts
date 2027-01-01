@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
 	applyDueToTaskLine,
+	applyPriorityToTaskLine,
 	buildTaskMarkdownLine,
 	parseTaskLine,
 	parseTasksInMarkdown,
@@ -47,6 +48,30 @@ describe("task-parser", () => {
 			"- [ ] Ship 📅 2026-12-21 09:30",
 		);
 		assert.equal(applyDueToTaskLine("- [ ] Ship 📅 2026-11-01 08:00", null), "- [ ] Ship");
+	});
+
+	it("rewrites priority without stacking markers", () => {
+		assert.equal(
+			applyPriorityToTaskLine("- [ ] Ship ⏫ 📅 2026-11-01", "highest"),
+			"- [ ] Ship 🔺 📅 2026-11-01",
+		);
+		assert.equal(
+			applyPriorityToTaskLine("- [ ] Ship ⏫ 🔼 📅 2026-11-01", "low"),
+			"- [ ] Ship 🔽 📅 2026-11-01",
+		);
+		assert.equal(
+			applyPriorityToTaskLine("- [ ] Ship ⏫ 📅 2026-11-01", null),
+			"- [ ] Ship 📅 2026-11-01",
+		);
+		assert.equal(
+			applyPriorityToTaskLine("- [ ] Ship ⏫\uFE0F 🔁 every day", "medium"),
+			"- [ ] Ship 🔼 🔁 every day",
+		);
+		assert.equal(applyPriorityToTaskLine("- [ ] Ship", "high"), "- [ ] Ship ⏫");
+		assert.equal(
+			applyPriorityToTaskLine(applyPriorityToTaskLine("- [ ] Ship", "high"), "high"),
+			"- [ ] Ship ⏫",
+		);
 	});
 
 	it("parses multiple tasks in a file", () => {
