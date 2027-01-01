@@ -114,6 +114,21 @@ export class TodoSettingTab extends PluginSettingTab {
 					this.plugin.refreshOpenViews();
 				});
 			});
+		const taskDetailDrawerSetting = new Setting(interfacePanel.host)
+			.setName(t("settingsEnableTaskDetailDrawer"))
+			.setDesc(t("settingsEnableTaskDetailDrawerDesc"))
+			.addToggle((toggle) => {
+				toggle.setValue(settings.enableTaskDetailDrawer === true);
+				toggle.onChange(async (value) => {
+					settings.enableTaskDetailDrawer = value;
+					await this.plugin.savePluginData();
+					this.plugin.refreshOpenViews();
+				});
+			});
+		taskDetailDrawerSetting.nameEl.createSpan({
+			cls: "todo-settings-experimental-badge",
+			text: t("settingsExperimentalBadge"),
+		});
 
 		const nestPanel = createSettingsPanel(root, {
 			title: t("settingsNestHeading"),

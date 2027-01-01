@@ -9,13 +9,24 @@ export interface ParsedSearchQuery {
 	folder: string | null;
 	path: string | null;
 	priority: string | null;
+	/** Whether the task has a planned due date: `yes` | `no`. */
+	hasDue: string | null;
 }
 
 const PREFIX_WITH_VALUE_RE =
-	/\b(due|scheduled|tag|folder|path|priority):\s*("([^"]*)"|'([^']*)'|(\S+))/gi;
+	/\b(due|scheduled|tag|folder|path|priority|hasdue):\s*("([^"]*)"|'([^']*)'|(\S+))/gi;
 
 /** Bare prefixes still being typed, e.g. `due:` or `tag:` — must not filter results. */
-const BARE_PREFIX_RE = /\b(due|scheduled|tag|folder|path|priority):\s*/gi;
+const BARE_PREFIX_RE = /\b(due|scheduled|tag|folder|path|priority|hasdue):\s*/gi;
+
+function normalizeHasDueToken(raw: string): "yes" | "no" | null {
+	const t = raw.trim().toLowerCase();
+	if (t === "yes" || t === "y" || t === "true" || t === "1" || t === "有") return "yes";
+	if (t === "no" || t === "n" || t === "false" || t === "0" || t === "无" || t === "none") {
+		return "no";
+	}
+	return null;
+}
 
 export function parseSearchQuery(raw: string): ParsedSearchQuery {
 	const result: ParsedSearchQuery = {
@@ -26,6 +37,7 @@ export function parseSearchQuery(raw: string): ParsedSearchQuery {
 		folder: null,
 		path: null,
 		priority: null,
+		hasDue: null,
 	};
 
 	let rest = raw.replace(
@@ -40,6 +52,10 @@ export function parseSearchQuery(raw: string): ParsedSearchQuery {
 			else if (k === "folder") result.folder = value.replace(/\\/g, "/").replace(/\/$/, "");
 			else if (k === "path") result.path = value.replace(/\\/g, "/");
 			else if (k === "priority") result.priority = value.toLowerCase();
+			else if (k === "hasdue") {
+				const normalized = normalizeHasDueToken(value);
+				if (normalized) result.hasDue = normalized;
+			}
 			return " ";
 		},
 	);
@@ -88,6 +104,11 @@ export function filterTasksBySearch(tasks: ParsedTask[], rawQuery: string): Pars
 			return false;
 		}
 		if (q.priority && (task.priority ?? "") !== q.priority) return false;
+		if (q.hasDue) {
+			const hasPlan = Boolean(task.due);
+			if (q.hasDue === "yes" && !hasPlan) return false;
+			if (q.hasDue === "no" && hasPlan) return false;
+		}
 		if (!text) return true;
 		const hay = `${task.title} ${task.path} ${task.tags.join(" ")}`.toLowerCase();
 		return hay.includes(text);
@@ -98,6 +119,7 @@ export function filterTasksBySearch(tasks: ParsedTask[], rawQuery: string): Pars
 export const SEARCH_FIELD_OPTIONS: Array<{ prefix: string; label: string }> = [
 	{ prefix: "due:", label: "due: 搜索截止日期" },
 	{ prefix: "scheduled:", label: "scheduled: 搜索安排日期" },
+	{ prefix: "hasdue:", label: "hasdue: 是否有计划日期时间" },
 	{ prefix: "tag:", label: "tag: 搜索标签" },
 	{ prefix: "folder:", label: "folder: 搜索文件夹" },
 	{ prefix: "path:", label: "path: 搜索路径" },

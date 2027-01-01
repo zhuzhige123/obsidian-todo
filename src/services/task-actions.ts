@@ -8,6 +8,7 @@ import type { TaskPriority } from "../types";
 import {
 	applyDueAndRecurrenceToTaskLine,
 	applyPriorityToTaskLine,
+	applyTitleToTaskLine,
 	buildNextOccurrenceLine,
 	buildTaskMarkdownLine,
 	childIndentPrefix,
@@ -319,6 +320,38 @@ export async function insertRootTask(
 	const result = await writeInsert(app, path, insertAfterLine, newLine);
 	if (!result) notice("noticeInsertTaskFailed");
 	return result;
+}
+
+/** Replace the visible title on an existing task line (keeps Tasks fields / tags). */
+export async function setTaskTitle(
+	app: App,
+	task: ParsedTask,
+	title: string,
+): Promise<boolean> {
+	const trimmed = title.trim().replace(/\s+/g, " ");
+	if (!trimmed) {
+		notice("noticeTaskTitleEmpty");
+		return false;
+	}
+	if (trimmed === task.title) return true;
+	const abstract = app.vault.getAbstractFileByPath(task.path);
+	if (!(abstract instanceof TFile)) {
+		notice("noticeFileMissing");
+		return false;
+	}
+	try {
+		await app.vault.process(abstract, (content) => {
+			const lines = content.split(/\r?\n/);
+			if (task.line < 0 || task.line >= lines.length) return content;
+			lines[task.line] = applyTitleToTaskLine(lines[task.line] ?? "", trimmed);
+			return lines.join("\n");
+		});
+		return true;
+	} catch (error) {
+		console.error(error);
+		notice("noticeTitleFailed");
+		return false;
+	}
 }
 
 /** Update 📅 due (+ optional time) and 🔁 recurrence on an existing task line. */

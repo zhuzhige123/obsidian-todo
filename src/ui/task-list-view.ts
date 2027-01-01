@@ -13,6 +13,7 @@ import {
 	type TaskForestDraftHandlers,
 } from "./task-forest";
 import { type TaskRowHandlers, type TaskRowLabels } from "./task-row";
+import { createAccentTitle } from "./title-chrome";
 
 export interface TaskListViewLabels {
 	title: string;
@@ -44,7 +45,7 @@ export function renderTaskListView(host: HTMLElement, options: TaskListViewOptio
 	if (options.hideCompleted) tasks = tasks.filter((t) => !t.completed);
 
 	const head = el("div", { cls: "todo-myday-head", parent: host });
-	el("div", { cls: "todo-myday-head__title", text: labels.title, parent: head });
+	createAccentTitle(head, "todo-myday-head__title", labels.title, "blue");
 	el("div", {
 		cls: "todo-myday-head__sub",
 		text: labels.count(tasks.length),

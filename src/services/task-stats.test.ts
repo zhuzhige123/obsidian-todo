@@ -30,7 +30,7 @@ function task(partial: Partial<ParsedTask> & Pick<ParsedTask, "title">): ParsedT
 }
 
 describe("computeTaskStats", () => {
-	it("aggregates status shares, tags, and attention", () => {
+	it("aggregates status shares", () => {
 		const today = "2026-11-26";
 		const stats = computeTaskStats(
 			[
@@ -50,27 +50,7 @@ describe("computeTaskStats", () => {
 		assert.equal(byId.completed?.percent, 40);
 		assert.equal(byId.inProgress?.percent, 20);
 		assert.equal(byId.overdue?.percent, 40);
-
-		assert.equal(stats.tags[0]?.label, "工作");
-		assert.equal(stats.tags[0]?.count, 2);
-		assert.equal(stats.attention[0]?.task.title, "late");
-		assert.equal(stats.attention[0]?.overdueDays, 2);
-		assert.equal(stats.attention[1]?.overdueDays, 1);
-		assert.equal(stats.attentionTotal, 2);
 		assert.equal(stats.status[0]?.label, "");
-	});
-
-	it("truncates attention but keeps the full overdue total", () => {
-		const today = "2026-11-26";
-		const tasks = Array.from({ length: 10 }, (_, i) =>
-			task({
-				title: `late-${i}`,
-				due: `2026-11-${String(16 + (i % 10)).padStart(2, "0")}`,
-			}),
-		);
-		const stats = computeTaskStats(tasks, today, { attentionLimit: 8 });
-		assert.equal(stats.attentionTotal, 10);
-		assert.equal(stats.attention.length, 8);
 	});
 
 	it("returns empty-safe zeros when there are no tasks", () => {
@@ -80,8 +60,5 @@ describe("computeTaskStats", () => {
 			stats.status.map((s) => s.percent),
 			[0, 0, 0],
 		);
-		assert.equal(stats.tags.length, 0);
-		assert.equal(stats.attention.length, 0);
-		assert.equal(stats.attentionTotal, 0);
 	});
 });

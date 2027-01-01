@@ -108,6 +108,8 @@ export interface TodoPluginSettings {
 	enableTaskCompleteSound: boolean;
 	/** Confirm before deleting a task (and its nested children) from the note. */
 	confirmDeleteTask: boolean;
+	/** Show the task-detail side drawer (toolbar button + open on select). */
+	enableTaskDetailDrawer: boolean;
 	/**
 	 * Row priority affordance: colored flag icon, or Tasks plugin emoji
 	 * (🔺⏫🔼🔽⏬). Only shown when the task has a priority.
@@ -156,6 +158,7 @@ export const DEFAULT_SETTINGS: TodoPluginSettings = {
 	autoCollapseOnParentComplete: false,
 	enableTaskCompleteSound: true,
 	confirmDeleteTask: true,
+	enableTaskDetailDrawer: false,
 	priorityDisplayMode: "flag",
 	excludeFolders: [],
 	allowInheritedLicenses: true,
@@ -225,6 +228,10 @@ export function normalizeSettings(partial?: Partial<TodoPluginSettings>): TodoPl
 			typeof partial?.confirmDeleteTask === "boolean"
 				? partial.confirmDeleteTask
 				: DEFAULT_SETTINGS.confirmDeleteTask,
+		enableTaskDetailDrawer:
+			typeof partial?.enableTaskDetailDrawer === "boolean"
+				? partial.enableTaskDetailDrawer
+				: DEFAULT_SETTINGS.enableTaskDetailDrawer,
 		priorityDisplayMode: isPriorityDisplayMode(partial?.priorityDisplayMode)
 			? partial.priorityDisplayMode
 			: DEFAULT_SETTINGS.priorityDisplayMode,

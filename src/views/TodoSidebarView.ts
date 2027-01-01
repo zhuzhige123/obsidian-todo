@@ -34,11 +34,13 @@ import {
 	setTaskCompleted,
 	setTaskDue,
 	setTaskPriority,
+	setTaskTitle,
 } from "../services/task-actions";
 import { formatRecurrenceLabel } from "../services/task-recurrence";
 import { confirmDeleteTask } from "../modals/ConfirmDeleteTaskModal";
 import { renderCalendar } from "../ui/calendar";
 import { createImageUrlResolver, renderTaskRow, type TaskRowLabels } from "../ui/task-row";
+import { renderTaskDetailDrawer } from "../ui/task-detail-drawer";
 import { documentGroupTitle, renderTaskGroup } from "../ui/task-group";
 import {
 	beginChildDraft,
@@ -83,6 +85,7 @@ import {
 	createTaskSession,
 	disposeTaskSession,
 	getTaskDraft,
+	getSelectedTaskId,
 	setSelectedTaskId,
 	type TaskDraft,
 	type TaskSessionStore,
@@ -93,6 +96,12 @@ import {
 	isDateTimePanelOpen,
 } from "../ui/date-time-picker";
 import { createTodoSearchPanel, type TodoSearchPanel } from "../ui/search-panel";
+import { createTodoSideDrawer, type TodoSideDrawer } from "../ui/side-drawer";
+import {
+	createAccentTitle,
+	paintAccentTitle,
+	setAccentTitleText,
+} from "../ui/title-chrome";
 import { clearChildren, el } from "../ui/dom";
 import { parseSearchQuery } from "../services/task-search";
 import {
@@ -123,6 +132,7 @@ export class TodoSidebarView extends ItemView {
 	private tab: SidebarTab = "suggest";
 	private searchOpen = false;
 	private searchQuery = "";
+	private drawerOpen = false;
 	private selectedDay = toLocalDateKey();
 	private calendarMonth = parseLocalDateKey(toLocalDateKey());
 	private unsubIndex: (() => void) | null = null;
@@ -130,6 +140,7 @@ export class TodoSidebarView extends ItemView {
 	private searchPanelEl: HTMLElement | null = null;
 	private searchPanel: TodoSearchPanel | null = null;
 	private searchBtnEl: HTMLButtonElement | null = null;
+	private sideDrawer: TodoSideDrawer | null = null;
 	private viewsHost: HTMLElement | null = null;
 	private myDayHost: HTMLElement | null = null;
 	private suggestHost: HTMLElement | null = null;
@@ -193,6 +204,7 @@ export class TodoSidebarView extends ItemView {
 		void this.plugin.savePluginData();
 		const keepSearch = this.searchOpen;
 		const keepQuery = this.searchQuery;
+		const keepDrawer = this.drawerOpen;
 		this.invalidateListPaintFingerprints();
 		this.renderShell();
 		this.searchOpen = keepSearch;
@@ -203,6 +215,8 @@ export class TodoSidebarView extends ItemView {
 			this.searchPanel?.setOpen(true);
 			if (keepQuery) this.searchPanel?.input && (this.searchPanel.input.value = keepQuery);
 		}
+		if (keepDrawer && this.isTaskDetailDrawerEnabled()) this.openDrawer();
+		else this.drawerOpen = false;
 		this.refresh();
 	}
 
@@ -283,6 +297,9 @@ export class TodoSidebarView extends ItemView {
 		this.unbindListKeys = null;
 		this.searchPanel?.destroy();
 		this.searchPanel = null;
+		this.sideDrawer?.destroy();
+		this.sideDrawer = null;
+		this.drawerOpen = false;
 	}
 
 	private scheduleIndexRefresh(): void {
@@ -382,7 +399,10 @@ export class TodoSidebarView extends ItemView {
 		return {
 			complete: this.t("complete"),
 			incomplete: this.t("incomplete"),
-			openTask: (title) => this.t("openTask", { title }),
+			openTask: (title) =>
+				this.isTaskDetailDrawerEnabled()
+					? this.t("sideDrawerSelectTask", { title })
+					: this.t("openTask", { title }),
 			addToMyDay: this.t("addToMyDay"),
 			removeFromMyDay: this.t("removeFromMyDay"),
 			addSubtask: this.t("addSubtask"),
@@ -598,6 +618,8 @@ export class TodoSidebarView extends ItemView {
 	private renderShell(): void {
 		this.searchPanel?.destroy();
 		this.searchPanel = null;
+		this.sideDrawer?.destroy();
+		this.sideDrawer = null;
 		this.invalidateListPaintFingerprints();
 
 		const container = this.containerEl.children[1] as HTMLElement;
@@ -646,7 +668,10 @@ export class TodoSidebarView extends ItemView {
 		applyObsidianTooltip(toolsBtn, this.t("more"));
 		toolsBtn.addEventListener("click", (event) => this.showToolsMenu(event, toolsBtn));
 
-		this.searchPanelEl = el("div", { cls: "todo-search-panel", parent: root });
+		/* Body host keeps the toolbar clickable while the overlay covers views. */
+		const bodyHost = el("div", { cls: "todo-sidebar-body", parent: root });
+
+		this.searchPanelEl = el("div", { cls: "todo-search-panel", parent: bodyHost });
 		this.searchPanel = createTodoSearchPanel({
 			app: this.app,
 			placeholder: this.t("searchPlaceholder"),
@@ -673,7 +698,7 @@ export class TodoSidebarView extends ItemView {
 		});
 		this.searchPanelEl.appendChild(this.searchPanel.root);
 
-		this.viewsHost = el("div", { cls: "todo-views", parent: root });
+		this.viewsHost = el("div", { cls: "todo-views", parent: bodyHost });
 		this.myDayHost = el("div", {
 			cls: "todo-view",
 			parent: this.viewsHost,
@@ -700,8 +725,27 @@ export class TodoSidebarView extends ItemView {
 			attr: { "data-name": "stats" },
 		});
 
+		if (this.isTaskDetailDrawerEnabled()) {
+			this.sideDrawer = createTodoSideDrawer({
+				title: this.t("sideDrawerTitle"),
+				closeLabel: this.t("sideDrawerClose"),
+				getRestoreFocusEl: () => this.getDrawerRestoreFocusEl(),
+				onOpenChange: (open) => {
+					this.drawerOpen = open;
+					if (open) this.paintTaskDetailDrawer();
+				},
+			});
+			bodyHost.appendChild(this.sideDrawer.root);
+		} else {
+			this.drawerOpen = false;
+		}
+
 		this.buildDayWorkspaceShell();
 		this.syncTabButtons();
+	}
+
+	private isTaskDetailDrawerEnabled(): boolean {
+		return this.plugin.data.settings.enableTaskDetailDrawer === true;
 	}
 
 	private makeTabButton(
@@ -797,7 +841,11 @@ export class TodoSidebarView extends ItemView {
 		});
 
 		this.calendarHost = el("div", { cls: "todo-cal", parent: this.dayHost });
-		this.dayTitleEl = el("div", { cls: "todo-day-label", parent: this.dayHost });
+		this.dayTitleEl = el("div", {
+			cls: "todo-day-label",
+			parent: this.dayHost,
+		});
+		paintAccentTitle(this.dayTitleEl, "", "cyan");
 		this.dayListHost = el("div", { cls: "todo-scroll", parent: this.dayHost });
 	}
 
@@ -828,6 +876,7 @@ export class TodoSidebarView extends ItemView {
 		const hadFields = Boolean(
 			parsed.due ||
 				parsed.scheduled ||
+				parsed.hasDue ||
 				parsed.tag ||
 				parsed.folder ||
 				parsed.path ||
@@ -841,6 +890,7 @@ export class TodoSidebarView extends ItemView {
 	}
 
 	private openSearch(): void {
+		if (this.drawerOpen) this.closeDrawer();
 		this.searchOpen = true;
 		this.searchBtnEl?.classList.add("is-active");
 		this.searchPanelEl?.classList.add("is-open");
@@ -857,6 +907,105 @@ export class TodoSidebarView extends ItemView {
 		this.searchPanel?.setOpen(false);
 		this.searchPanel?.clear();
 		this.refresh();
+	}
+
+	private openDrawer(): void {
+		if (!this.isTaskDetailDrawerEnabled()) return;
+		if (this.searchOpen) this.closeSearch();
+		this.sideDrawer?.setOpen(true);
+		this.paintTaskDetailDrawer();
+	}
+
+	private closeDrawer(): void {
+		this.sideDrawer?.setOpen(false);
+	}
+
+	/** Prefer the selected task row; fall back to drawer / search when closing. */
+	private getDrawerRestoreFocusEl(): HTMLElement | null {
+		const id = getSelectedTaskId();
+		if (id && this.rootEl) {
+			const main = this.rootEl.querySelector(
+				`.todo-task[data-id="${CSS.escape(id)}"] .todo-task__main`,
+			);
+			if (main instanceof HTMLElement) return main;
+		}
+		return this.searchBtnEl;
+	}
+
+	private openDrawerForTask(task: ParsedTask): void {
+		this.activateSession();
+		setSelectedTaskId(task.id);
+		this.syncSelectedTaskHighlight(task.id);
+		if (this.isTaskDetailDrawerEnabled()) this.openDrawer();
+	}
+
+	private syncSelectedTaskHighlight(taskId: string | null): void {
+		this.rootEl?.querySelectorAll(".todo-task[data-id]").forEach((row) => {
+			row.classList.toggle("is-selected", row.getAttribute("data-id") === taskId);
+		});
+	}
+
+	private resolveSelectedTask(): ParsedTask | null {
+		this.activateSession();
+		const id = getSelectedTaskId();
+		if (!id) return null;
+		return this.plugin.taskIndex.getById(id) ?? null;
+	}
+
+	private paintTaskDetailDrawer(): void {
+		const body = this.sideDrawer?.body;
+		if (!body) return;
+		const task = this.resolveSelectedTask();
+		renderTaskDetailDrawer(body, task, this.taskDetailLabels(), {
+			allowDueTime: hasTodoPremium(this.app, PREMIUM_FEATURES.DUE_TIME),
+			onPremiumRequired: (featureId) => {
+				requireTodoPremium(this.app, featureId);
+			},
+			onSetTitle: (target, title) => {
+				void this.applyTaskTitle(target, title);
+			},
+			onSetDue: (target, due, dueTime, recurrenceRule) => {
+				this.rowHandlers().onSetDue?.(target, due, dueTime, recurrenceRule);
+			},
+			onSetPriority: (target, priority) => {
+				void this.applyTaskPriority(target, priority);
+			},
+			onOpenNote: (target) => {
+				void openTaskAtLine(this.app, target);
+			},
+			onDelete: (target) => {
+				void this.deleteTaskFromNote(target);
+			},
+		});
+	}
+
+	private taskDetailLabels() {
+		return {
+			empty: this.t("sideDrawerEmpty"),
+			sectionTitle: this.t("sideDrawerSectionTitle"),
+			sectionSchedule: this.t("sideDrawerSectionSchedule"),
+			sectionPriority: this.t("sideDrawerSectionPriority"),
+			sectionTags: this.t("sideDrawerSectionTags"),
+			sectionSource: this.t("sideDrawerSectionSource"),
+			sectionDanger: this.t("sideDrawerSectionDanger"),
+			dueLabel: this.t("sideDrawerDue"),
+			dueEmpty: this.t("sideDrawerDueEmpty"),
+			timeLabel: this.t("sideDrawerTime"),
+			timeAllDay: this.t("sideDrawerTimeAllDay"),
+			recurrenceLabel: this.t("sideDrawerRecurrence"),
+			sourceLine: (line: number) => this.t("sideDrawerSourceLine", { line }),
+			sourceHint: this.t("sideDrawerSourceHint"),
+			deleteTask: this.t("menuTaskDelete"),
+			priorityNone: this.t("menuTaskPriorityNone"),
+			priorityHighest: this.t("menuTaskPriorityHighest"),
+			priorityHigh: this.t("menuTaskPriorityHigh"),
+			priorityMedium: this.t("menuTaskPriorityMedium"),
+			priorityLow: this.t("menuTaskPriorityLow"),
+			priorityLowest: this.t("menuTaskPriorityLowest"),
+			noTags: this.t("sideDrawerNoTags"),
+			duePicker: this.duePickerLabels(),
+			formatRecurrence: (rule: string | null) => this.formatRecurrence(rule),
+		};
 	}
 
 	private isStatsTabEnabled(): boolean {
@@ -1092,6 +1241,14 @@ export class TodoSidebarView extends ItemView {
 		else if (this.tab === "list") this.refreshList();
 		else if (this.tab === "stats") this.refreshStats();
 		else this.refreshDayView();
+		if (this.drawerOpen) {
+			const active = document.activeElement;
+			const editingTitle =
+				active instanceof HTMLTextAreaElement &&
+				active.classList.contains("todo-task-detail__title");
+			if (!editingTitle) this.paintTaskDetailDrawer();
+			this.syncSelectedTaskHighlight(getSelectedTaskId());
+		}
 	}
 
 	/** Full rebuild that restores the scrollable pane position (due edits, etc.). */
@@ -1256,9 +1413,6 @@ export class TodoSidebarView extends ItemView {
 			onPremiumRequired: (featureId: string) => {
 				requireTodoPremium(this.app, featureId);
 			},
-			onOpen: (task: ParsedTask) => {
-				void openTaskAtLine(this.app, task);
-			},
 			onToggleComplete: (task: ParsedTask, completed: boolean) => {
 				this.toggleTaskComplete(task, completed);
 			},
@@ -1337,29 +1491,28 @@ export class TodoSidebarView extends ItemView {
 						row?.setAttribute("data-id", updated.id);
 					}
 					const liveId = updated?.id ?? remaps.get(task.id) ?? task.id;
+					this.activateSession();
+					setSelectedTaskId(liveId);
 					/* Due edits should undo same-day My Day dismiss so today-due resurfaces. */
 					if (this.plugin.myDay.clearDismiss(liveId)) {
 						void this.plugin.savePluginData();
 					}
 					if (isDateTimePanelOpen()) {
 						this.duePanelDirty = true;
+						if (this.drawerOpen) this.paintTaskDetailDrawer();
 						return;
 					}
 					this.refreshPreservingScroll();
 				})();
 			},
 			onSelect: (task: ParsedTask) => {
-				this.activateSession();
-				setSelectedTaskId(task.id);
-				const host = this.listHost ?? this.dayListHost ?? this.rootEl;
-				if (!host) return;
-				host.querySelectorAll(".todo-task[data-id]").forEach((row) => {
-					row.classList.toggle(
-						"is-selected",
-						row.getAttribute("data-id") === task.id,
-					);
-				});
+				this.openDrawerForTask(task);
 			},
+			onOpen: this.isTaskDetailDrawerEnabled()
+				? undefined
+				: (task: ParsedTask) => {
+						void openTaskAtLine(this.app, task);
+					},
 			onSetPriority: (task: ParsedTask, priority: TaskPriority) => {
 				void this.applyTaskPriority(task, priority);
 			},
@@ -1444,6 +1597,45 @@ export class TodoSidebarView extends ItemView {
 				findTaskRowByRemapIds(host, remaps);
 			row?.setAttribute("data-id", updated.id);
 		}
+		if (updated) {
+			this.activateSession();
+			setSelectedTaskId(updated.id);
+		}
+		this.refreshPreservingScroll();
+	}
+
+	private async applyTaskTitle(task: ParsedTask, title: string): Promise<void> {
+		this.activateSession();
+		this.plugin.markLocalWrite(task.path);
+		const ok = await setTaskTitle(this.app, task, title);
+		this.activateSession();
+		if (!ok) {
+			this.plugin.unmarkLocalWrite(task.path);
+			return;
+		}
+		const file = this.app.vault.getAbstractFileByPath(task.path);
+		let remaps = new Map<string, string>();
+		if (file instanceof TFile) {
+			remaps = await this.plugin.taskIndex.refreshFile(file, { emit: false });
+			this.activateSession();
+			this.plugin.commitTaskIdRemaps(remaps);
+		}
+		const host = this.rootEl;
+		const newId = remaps.get(task.id);
+		const updated = newId
+			? this.plugin.taskIndex.getById(newId)
+			: this.plugin.taskIndex.getByPath(task.path).find((t) => t.line === task.line);
+		if (host && updated) {
+			const row =
+				findTaskRowById(host, task.id) ??
+				findTaskRowById(host, updated.id) ??
+				findTaskRowByRemapIds(host, remaps);
+			row?.setAttribute("data-id", updated.id);
+		}
+		if (updated) {
+			this.activateSession();
+			setSelectedTaskId(updated.id);
+		}
 		this.refreshPreservingScroll();
 	}
 
@@ -1484,6 +1676,10 @@ export class TodoSidebarView extends ItemView {
 			}
 		}
 		if (myDayChanged) void this.plugin.savePluginData();
+		this.activateSession();
+		if (deletedIds.includes(getSelectedTaskId() ?? "")) {
+			setSelectedTaskId(null);
+		}
 		this.refreshPreservingScroll();
 	}
 
@@ -1632,7 +1828,7 @@ export class TodoSidebarView extends ItemView {
 		clearChildren(host);
 		this.myDayPaintFingerprint = fingerprint;
 		const head = el("div", { cls: "todo-myday-head", parent: host });
-		el("div", { cls: "todo-myday-head__title", text: this.t("tabMyDay"), parent: head });
+		createAccentTitle(head, "todo-myday-head__title", this.t("tabMyDay"), "orange");
 		el("div", {
 			cls: "todo-myday-head__sub",
 			text: formatDayHeading(this.plugin.myDay.getDate()),
@@ -1675,11 +1871,12 @@ export class TodoSidebarView extends ItemView {
 					? (() => {
 							const section = el("section", { cls: "todo-section", parent: scroll });
 							const sectionHead = el("div", { cls: "todo-section__head", parent: section });
-							el("div", {
-								cls: "todo-section__title",
-								text: this.t("myDayTasksSection"),
-								parent: sectionHead,
-							});
+							createAccentTitle(
+								sectionHead,
+								"todo-section__title",
+								this.t("myDayTasksSection"),
+								"blue",
+							);
 							return section;
 						})()
 					: scroll;
@@ -1779,19 +1976,23 @@ export class TodoSidebarView extends ItemView {
 		const handlers = this.rowHandlers();
 		const labels = this.rowLabels();
 
-		const renderSection = (title: string, list: ParsedTask[]) => {
+		const renderSection = (
+			title: string,
+			list: ParsedTask[],
+			accent: "red" | "orange" | "yellow",
+		) => {
 			if (!list.length) return;
 			const section = el("section", { cls: "todo-section", parent: scroll });
 			const head = el("div", { cls: "todo-section__head", parent: section });
-			el("div", { cls: "todo-section__title", text: title, parent: head });
+			createAccentTitle(head, "todo-section__title", title, accent);
 			for (const task of list) renderTaskRow(section, task, "suggest", handlers, labels);
 		};
 
 		for (const section of overdueSections) {
-			renderSection(section.title, section.tasks);
+			renderSection(section.title, section.tasks, "red");
 		}
-		renderSection(this.t("dueToday"), dueToday);
-		renderSection(this.t("dueSoon"), soon);
+		renderSection(this.t("dueToday"), dueToday, "orange");
+		renderSection(this.t("dueSoon"), soon, "yellow");
 
 		if (!overdue.length && !dueToday.length && !soon.length) {
 			el("div", {
@@ -1867,36 +2068,10 @@ export class TodoSidebarView extends ItemView {
 			else if (item.id === "inProgress") item.label = this.t("statsInProgress");
 			else item.label = this.t("statsOverdue");
 		}
-		renderStatsView(
-			this.statsHost,
-			stats,
-			{
-				onOpen: (task) => {
-					void openTaskAtLine(this.app, task);
-				},
-			},
-			{
-				empty: this.t("statsEmpty"),
-				status: this.t("statsStatus"),
-				tags: this.t("statsTags"),
-				attention: this.t("statsAttention"),
-				noTags: this.t("statsNoTags"),
-				noOverdue: this.t("statsNoOverdue"),
-				overdueDays: (days) =>
-					days === 1
-						? this.t("statsOverdueDay", { days })
-						: this.t("statsOverdueDays", { days }),
-				formatDue: (dueKey) => {
-					const date = parseLocalDateKey(dueKey);
-					return this.t("dateShort", {
-						month: date.getMonth() + 1,
-						day: date.getDate(),
-					});
-				},
-				attentionMore: (count) => this.t("statsAttentionMore", { count }),
-				openTask: (title) => this.t("openTask", { title }),
-			},
-		);
+		renderStatsView(this.statsHost, stats, {
+			empty: this.t("statsEmpty"),
+			status: this.t("statsStatus"),
+		});
 	}
 
 	private refreshDayView(): void {
@@ -1940,9 +2115,10 @@ export class TodoSidebarView extends ItemView {
 		const tasks = filterTasksBySearch(base, query);
 		this.updateSearchMatch(tasks.length, base.length);
 
-		this.dayTitleEl.textContent = searching
-			? this.t("searchResults")
-			: formatDayHeading(this.selectedDay);
+		setAccentTitleText(
+			this.dayTitleEl,
+			searching ? this.t("searchResults") : formatDayHeading(this.selectedDay),
+		);
 
 		const settings = this.plugin.data.settings;
 		const listFingerprint = [

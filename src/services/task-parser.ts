@@ -347,6 +347,37 @@ export function buildNextOccurrenceLine(
 }
 
 /**
+ * Replace the visible title on a task line.
+ * Keeps indent/checkbox, tags, priority, dates, recurrence, and re-appends image embeds.
+ */
+export function applyTitleToTaskLine(raw: string, newTitle: string): string {
+	const trimmed = newTitle.trim().replace(/\s+/g, " ");
+	if (!trimmed) return raw;
+	const matched = raw.match(TASK_LINE_SPLIT_RE);
+	if (!matched) return raw;
+	const prefix = matched[1] ?? "";
+	const body = matched[2] ?? "";
+	const { images, without } = extractImages(body);
+	const oldTitle = stripMarkers(without);
+	let nextBody: string;
+	if (!oldTitle) {
+		nextBody = without.trim() ? `${trimmed} ${without.trim()}` : trimmed;
+	} else {
+		const idx = without.indexOf(oldTitle);
+		if (idx < 0) {
+			nextBody = without.trim() ? `${trimmed} ${without.trim()}` : trimmed;
+		} else {
+			nextBody = `${without.slice(0, idx)}${trimmed}${without.slice(idx + oldTitle.length)}`;
+		}
+	}
+	nextBody = nextBody.replace(/[ \t]{2,}/g, " ").trim();
+	for (const img of images) {
+		nextBody += ` ![[${img}]]`;
+	}
+	return `${prefix}${nextBody}`;
+}
+
+/**
  * Replace or clear Tasks priority markers on a raw task line.
  * Always strips every priority emoji first (no stacking), then writes at most one.
  */

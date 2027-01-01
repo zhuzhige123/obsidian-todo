@@ -53,6 +53,11 @@ const PRIORITY_PRESETS = [
 	{ label: "lowest", value: "lowest" },
 ];
 
+const HAS_DUE_PRESETS = [
+	{ label: "yes · 有计划日期", value: "yes" },
+	{ label: "no · 无计划日期", value: "no" },
+];
+
 function purgePortals(): void {
 	document.querySelectorAll(".todo-search-floating-menu").forEach((node) => node.remove());
 }
@@ -304,6 +309,22 @@ export function createTodoSearchPanel(hosts: TodoSearchPanelHosts): TodoSearchPa
 		showMenuSafe(menu);
 	};
 
+	const showHasDueMenu = () => {
+		if (activeMenu) return;
+		const menu = new Menu();
+		menu.addItem((item) => {
+			item.setTitle("是否有计划日期时间");
+			item.setDisabled(true);
+		});
+		for (const preset of HAS_DUE_PRESETS) {
+			menu.addItem((item) => {
+				item.setTitle(preset.label);
+				item.onClick(() => replaceLastWord(preset.value));
+			});
+		}
+		showMenuSafe(menu);
+	};
+
 	const renderSuggestPanel = () => {
 		clearChildren(suggestMenu);
 		if (!suggestPanel) return;
@@ -397,6 +418,7 @@ export function createTodoSearchPanel(hosts: TodoSearchPanelHosts): TodoSearchPa
 	const runAfterInsert = (prefix: string) => {
 		if (prefix === "due:") showDateMenu("due");
 		else if (prefix === "scheduled:") showDateMenu("scheduled");
+		else if (prefix === "hasdue:") showHasDueMenu();
 		else if (prefix === "priority:") showPriorityMenu();
 		else if (prefix === "folder:") openSuggestPanel("folder");
 		else if (prefix === "tag:") openSuggestPanel("tags");
@@ -417,6 +439,7 @@ export function createTodoSearchPanel(hosts: TodoSearchPanelHosts): TodoSearchPa
 			lower === "tag:" ||
 			lower.endsWith("due:") ||
 			lower.endsWith("scheduled:") ||
+			lower.endsWith("hasdue:") ||
 			lower.endsWith("priority:");
 		if (wantsField && !ensureFieldedSearch()) {
 			closeActiveMenu();
@@ -438,6 +461,10 @@ export function createTodoSearchPanel(hosts: TodoSearchPanelHosts): TodoSearchPa
 		}
 		if (lower.endsWith("scheduled:")) {
 			showDateMenu("scheduled");
+			return;
+		}
+		if (lower.endsWith("hasdue:")) {
+			showHasDueMenu();
 			return;
 		}
 		if (lower.endsWith("priority:")) {

@@ -48,7 +48,6 @@ export function syncNestAddButtonState(
 }
 
 export interface TaskRowHandlers {
-	onOpen: (task: ParsedTask) => void;
 	onToggleComplete: (task: ParsedTask, completed: boolean) => void;
 	onAddToMyDay?: (task: ParsedTask) => void;
 	onRemoveFromMyDay?: (task: ParsedTask) => void;
@@ -56,6 +55,8 @@ export interface TaskRowHandlers {
 	onNestCollapse?: (task: ParsedTask, collapsed: boolean) => void;
 	/** Mark row as the keyboard / shortcut selection target. */
 	onSelect?: (task: ParsedTask) => void;
+	/** Open the source note (used when the detail drawer is disabled). */
+	onOpen?: (task: ParsedTask) => void;
 	/** Update 📅 due (+ optional time) and 🔁 recurrence on an existing task. */
 	onSetDue?: (
 		task: ParsedTask,
@@ -177,7 +178,7 @@ const DEFAULT_DUE_PICKER: DateTimePickerLabels = {
 const DEFAULT_LABELS: TaskRowLabels = {
 	complete: "完成",
 	incomplete: "标为未完成",
-	openTask: (title) => `打开 ${title}`,
+	openTask: (title) => `查看「${title}」详情`,
 	addToMyDay: "添加到我的一天",
 	removeFromMyDay: "移出我的一天",
 	addSubtask: "新增子任务",
@@ -488,11 +489,12 @@ export function renderTaskRow(
 		applyObsidianTooltip(source, task.path);
 	}
 
+	/* Title click selects (opens drawer when enabled); otherwise may open the note. */
 	const activateMain = (event: Event): void => {
 		event.preventDefault();
 		const live = resolveLiveTask(row, task, handlers.getTaskById);
 		handlers.onSelect?.(live);
-		handlers.onOpen(live);
+		handlers.onOpen?.(live);
 	};
 	main.addEventListener("click", activateMain);
 	main.addEventListener("keydown", (event) => {

@@ -178,6 +178,20 @@ function placePanel(panel: HTMLElement, anchor: HTMLElement): void {
 	panel.style.top = `${Math.round(top)}px`;
 }
 
+/** Open the shared due / time / recurrence panel anchored to an element. */
+export function openDueDateTimePanel(
+	anchor: HTMLElement,
+	initial: DueSelection,
+	labels: DateTimePickerLabels,
+	onChange: (next: DueSelection) => void,
+	panelOptions?: {
+		allowDueTime?: boolean;
+		onPremiumRequired?: (featureId: string) => void;
+	},
+): void {
+	openDateTimePanel(anchor, initial, labels, onChange, panelOptions);
+}
+
 function openDateTimePanel(
 	anchor: HTMLElement,
 	initial: DueSelection,

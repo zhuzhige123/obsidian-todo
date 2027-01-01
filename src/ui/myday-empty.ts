@@ -1,4 +1,5 @@
 import { clearChildren, el, svgEl } from "./dom";
+import { createAccentTitle } from "./title-chrome";
 
 export interface MyDayEmptyHandlers {
 	onAddTasks: () => void;
@@ -63,7 +64,7 @@ export function renderMyDayEmpty(
 	clearChildren(host);
 
 	const head = el("div", { cls: ["todo-myday-head", "todo-myday-head--empty"], parent: host });
-	el("div", { cls: "todo-myday-head__title", text: labels.headTitle, parent: head });
+	createAccentTitle(head, "todo-myday-head__title", labels.headTitle, "orange");
 	el("div", { cls: "todo-myday-head__sub", text: dateLabel, parent: head });
 
 	const panel = el("div", {
@@ -86,9 +87,9 @@ export function renderMyDayEmpty(
 
 	const action = el("button", {
 		cls: "todo-myday-empty__action",
+		text: labels.action,
 		parent: panel,
 		attr: { type: "button" },
-		text: labels.action,
 	});
 	action.addEventListener("click", () => handlers.onAddTasks());
 }

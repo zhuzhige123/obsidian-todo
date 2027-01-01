@@ -5,6 +5,7 @@ import {
 	applyDueToTaskLine,
 	applyPriorityToTaskLine,
 	applyRecurrenceToTaskLine,
+	applyTitleToTaskLine,
 	buildNextOccurrenceLine,
 	buildTaskMarkdownLine,
 	parseTaskLine,
@@ -114,6 +115,25 @@ describe("task-parser", () => {
 		);
 		assert.ok(unsupported);
 		assert.equal(buildNextOccurrenceLine(unsupported, "2026-11-28"), null);
+	});
+
+	it("rewrites visible title while keeping Tasks fields and tags", () => {
+		assert.equal(
+			applyTitleToTaskLine(
+				"- [ ] Finish draft ⏫ 📅 2026-11-26 🔁 every day #work",
+				"Ship draft",
+			),
+			"- [ ] Ship draft ⏫ 📅 2026-11-26 🔁 every day #work",
+		);
+		assert.equal(
+			applyTitleToTaskLine("- [ ] Keep me #tag", "Keep me"),
+			"- [ ] Keep me #tag",
+		);
+		assert.equal(
+			applyTitleToTaskLine("- [ ] Old ![[shot.png]] 📅 2026-11-01", "New"),
+			"- [ ] New 📅 2026-11-01 ![[shot.png]]",
+		);
+		assert.equal(applyTitleToTaskLine("- [ ] Old", "   "), "- [ ] Old");
 	});
 
 	it("rewrites priority without stacking markers", () => {

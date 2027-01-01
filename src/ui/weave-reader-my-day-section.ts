@@ -5,6 +5,7 @@
 import { TFile, setIcon, type App } from "obsidian";
 import type { WeaveReaderMyDayPinnedBook } from "../integrations/weave-reader-my-day";
 import { el } from "./dom";
+import { createAccentTitle } from "./title-chrome";
 
 export type WeaveReaderMyDaySectionLabels = {
 	sectionTitle: string;
@@ -85,11 +86,7 @@ export function renderWeaveReaderMyDaySection(
 
 	const section = el("section", { cls: "todo-section todo-weave-books", parent });
 	const sectionHead = el("div", { cls: "todo-section__head", parent: section });
-	el("div", {
-		cls: "todo-section__title",
-		text: labels.sectionTitle,
-		parent: sectionHead,
-	});
+	createAccentTitle(sectionHead, "todo-section__title", labels.sectionTitle, "purple");
 
 	const list = el("div", { cls: "todo-weave-book-list", parent: section });
 
